@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129224454';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129224752';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -136,7 +136,7 @@ function buildBase() {
     p.traverse((o) => {
       if (!o.isMesh) return;
       const n = (o.material?.name || '').toUpperCase();
-      const rgb = n.includes('KICK') ? [0.16, 0.16, 0.16] : n.includes('BODY') ? [0.86, 0.85, 0.82] : [0.965, 0.96, 0.95];
+      const rgb = n.includes('KICK') ? [0.16, 0.16, 0.16] : n.includes('BODY') ? [0.80, 0.80, 0.80] : [0.965, 0.96, 0.95];
       o.material = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace), roughness: 0.9 });
     });
     p.position.copy(offset).negate().multiplyScalar(SCALE); p.scale.setScalar(SCALE);   // same frame as the model
