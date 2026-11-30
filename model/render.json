@@ -1,9 +1,9 @@
 {
-"venues":{"DANCE_HALL":{"exposure":1,"tint":[1,1,1],"ambient":0.74,"minAlbedo":0,"hueTone":0,"fade":0.3},
+"venues":{"CABARET_RENDER":{"exposure":0.33,"tint":[1,1,1],"ambient":0.12,"minAlbedo":0,"hueTone":0,"fade":0.3},
+"DANCE_HALL":{"exposure":1,"tint":[1,1,1],"ambient":0.74,"minAlbedo":0,"hueTone":0,"fade":0.3},
 "L5":{"exposure":5,"tint":[1,1,1],"ambient":0,"minAlbedo":0,"hueTone":1,"fade":0.3},
-"BLACK_BOX":{"exposure":1,"tint":[1,1,1],"ambient":0.25,"minAlbedo":0,"hueTone":0,"fade":0.3},
-"CABARET_RENDER":{"exposure":0.33,"tint":[1,1,1],"ambient":0.12,"minAlbedo":0,"hueTone":0,"fade":0.3},
-"GRAND_HALL":{"exposure":0.33,"tint":[1,1,1.49348],"ambient":0.6,"minAlbedo":0.03,"hueTone":0,"fade":0.3}},
+"GRAND_HALL":{"exposure":0.33,"tint":[1,1,1.49348],"ambient":0.6,"minAlbedo":0.03,"hueTone":0,"fade":0.3},
+"BLACK_BOX":{"exposure":1,"tint":[1,1,1],"ambient":0.25,"minAlbedo":0,"hueTone":0,"fade":0.3}},
 "lightmaps":[{"file":"lightmaps/lm0.png","range":1.04688,"src":"LM_L5_0.exr"},
 {"file":"lightmaps/lm1.png","range":18.625,"src":"LM_GRAND_HALL_0.exr"},
 {"file":"lightmaps/lm2.png","range":21.125,"src":"LM_GRAND_HALL_1.exr"},
