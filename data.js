@@ -1,5 +1,5 @@
 ﻿window.TPAC = {
-    "built":  "2026-11-30 02:51",
+    "built":  "2026-11-30 12:40",
     "spaces":  [
                    {
                        "id":  "EXTERIOR",
@@ -78,6 +78,13 @@
                                          "yaw":  86.73,
                                          "pitch":  0.51,
                                          "fov":  85
+                                     },
+                                     {
+                                         "name":  "Upper Entrance",
+                                         "key":  "bridge_lobby_upper_entrance",
+                                         "yaw":  67.7,
+                                         "pitch":  0.63,
+                                         "fov":  70
                                      }
                                  ]
                    },
