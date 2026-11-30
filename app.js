@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261130022543';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261130025128';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -16,6 +16,13 @@ const isIOS = /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' &&
 const isAndroid = /Android/.test(UA);
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const $ = (id) => document.getElementById(id);
+// the browser bars follow the logo screen: black while it shows, the page colour after (user 11/30: white bands)
+{
+  const meta = document.querySelector('meta[name="theme-color"]'), L = document.getElementById('loading');
+  const sync = () => { if (meta && L) meta.setAttribute('content', L.classList.contains('done') ? '#f2f2f0' : '#000000'); };
+  if (L) new MutationObserver(sync).observe(L, { attributes: true, attributeFilter: ['class'] });
+  sync();
+}
 const D2R = Math.PI / 180;
 
 // ---------------- renderer ----------------

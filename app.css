@@ -12,6 +12,9 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none;
   overscroll-behavior: none; touch-action: none; }
+/* while the black logo screen shows, the page itself is black too: Safari paints the page colour under its status bar and
+   toolbar, where the fixed #loading does not reach (white bands top and bottom, user 11/30) */
+html:has(#loading:not(.done)), html:has(#loading:not(.done)) body { background: #000; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 .hidden { display: none !important; }
 
