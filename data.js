@@ -1,5 +1,5 @@
 ﻿window.TPAC = {
-    "built":  "2026-11-30 13:26",
+    "built":  "2026-11-30 17:18",
     "spaces":  [
                    {
                        "id":  "EXTERIOR",
@@ -15,7 +15,7 @@
                        "stem":  0.044,
                        "views":  [
                                      {
-                                         "name":  "Entrance",
+                                         "name":  "Main Entrance",
                                          "key":  "exterior_entrance",
                                          "yaw":  91.2,
                                          "pitch":  15.3,
@@ -26,6 +26,13 @@
                                          "key":  "exterior_lower_plaza",
                                          "yaw":  179.28,
                                          "pitch":  4.99,
+                                         "fov":  75
+                                     },
+                                     {
+                                         "name":  "Upper Entrance",
+                                         "key":  "exterior_upper_entrance",
+                                         "yaw":  86.4,
+                                         "pitch":  7.76,
                                          "fov":  75
                                      },
                                      {
@@ -53,8 +60,8 @@
                                      {
                                          "name":  "Main",
                                          "key":  "lobby",
-                                         "yaw":  2.25,
-                                         "pitch":  11.92,
+                                         "yaw":  14.85,
+                                         "pitch":  16.42,
                                          "fov":  90
                                      }
                                  ]
@@ -63,7 +70,7 @@
                        "id":  "LOBBY TOP",
                        "name":  "Bridge Lobby",
                        "subtitle":  "",
-                       "level":  "Level 2",
+                       "level":  "Level 3",
                        "group":  "",
                        "anchor":  [
                                       42.900,
