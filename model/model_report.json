@@ -1,0 +1,102 @@
+{
+ "BLACK_BOX": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ },
+ "CABARET_RENDER": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ },
+ "DANCE_HALL": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ },
+ "EXTERIOR": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ },
+ "FX_CABARET_RENDER": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ },
+ "FX_GRAND_HALL": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ },
+ "GRAND_HALL": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ },
+ "INTERIOR": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ },
+ "L5": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ },
+ "LID": {
+  "uv": [
+   "UVMap",
+   "UVMap.001"
+  ],
+  "colors": [
+   "Color",
+   "Color.001"
+  ]
+ }
+}

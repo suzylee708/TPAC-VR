@@ -1,0 +1,86 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TPAC</title>
+<meta name="theme-color" content="#f2f2f0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="images/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TPAC">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=20261129215925">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- everything on top of the 3D view; also the AR overlay (WebXR dom-overlay root) -->
+<div id="ui">
+  <!-- hub -->
+  <div id="tags"></div>
+  <div id="reticle"><i></i></div>
+  <div id="placehint" class="hidden">Point the phone at the floor or a table</div>
+  <div id="hubbar" class="bar">
+    <button id="btnLid" class="pill">Open Model</button>
+    <button id="btnSpaces" class="pill">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span id="spacesLabel">Spaces</span>
+    </button>
+    <button id="btnMove" class="pill ghost hidden">Move Model</button>
+    <a id="btnAR" class="pill ghost" rel="ar" href="#"><img alt="" src="images/ar.svg">View in AR</a>
+  </div>
+  <div id="spacelist" class="poplist"><div class="hdr">SPACES</div><div id="spacerows" class="poprows"></div></div>
+
+  <!-- 360 -->
+  <div id="panobar" class="hidden">
+    <button id="btnOther" class="pill btn">
+      <svg class="ic menu" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+      <svg class="ic close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+      <span id="otherLabel">Other Spaces</span>
+    </button>
+    <div class="mid">
+      <button id="btnPrev" class="arrow btn" aria-label="Previous 360"><svg viewBox="0 0 24 24"><path d="M14.5 6.5 9 12l5.5 5.5"/></svg></button>
+      <div id="views" class="pillgroup"></div>
+      <button id="btnNext" class="arrow btn" aria-label="Next 360"><svg viewBox="0 0 24 24"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></button>
+    </div>
+    <button id="btnBack" class="pill btn">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M4.5 11 12 4.8l7.5 6.2M6.8 9.3V19h10.4V9.3"/></svg>
+      <span>Back to Model</span>
+    </button>
+  </div>
+  <div id="otherlist" class="poplist"><div class="hdr">OTHER SPACES</div><div id="otherrows" class="poprows"></div></div>
+  <!-- top right, as the SUNY viewer: back to the very start (intro logo first) -->
+  <div id="tools">
+    <button id="btnReplay" class="round" aria-label="Replay Intro" title="Replay Intro">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9a5.5 5.5 0 1 0 1.6-3.9"/><path d="M3 2.5v3.2h3.2"/></svg>
+    </button>
+  <button id="btnGyro" class="round hidden" title="Look around by moving the phone">
+      <svg viewBox="0 0 24 24"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="17.5" r="1" fill="currentColor"/></svg>
+    </button>
+  </div>
+  <div id="hint" class="hidden"></div>
+</div>
+
+<div id="loading">
+  <img class="intrologo" src="images/intro-logo.png" alt="TPAC">
+  <div id="start" class="hidden">
+    <button id="btnStartAR" class="pill">Start</button>
+    <button id="btn3D" class="textbtn">3D View</button>
+  </div>
+  <div id="loadtext"></div>
+</div>
+
+<script src="data.js?v=20261129215925"></script>
+<script type="module" src="app.js?v=20261129215925"></script>
+</body>
+</html>

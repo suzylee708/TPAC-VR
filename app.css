@@ -1,0 +1,158 @@
+:root {
+  --ink: #121314;
+  --ink2: #55585c;
+  --paper: #ffffff;
+  --bg: #f2f2f0;
+  --line: rgba(18, 19, 20, .12);
+  --accent: #121314;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none;
+  overscroll-behavior: none; touch-action: none; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.hidden { display: none !important; }
+
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* ---- name tags ---- */
+#tags { position: fixed; inset: 0; pointer-events: none; }
+.tag { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
+.tag .stem { position: absolute; left: -0.5px; width: 1px; background: rgba(18, 19, 20, .45); transform-origin: bottom; }
+.tag .dot { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
+  background: var(--paper); box-shadow: 0 0 0 1.5px rgba(18, 19, 20, .55); }
+.tag .pill { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; pointer-events: auto;
+  background: var(--paper); color: var(--ink); border-radius: 999px; padding: 6px 12px 6px; font-size: 12.5px; font-weight: 500;
+  letter-spacing: .01em; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); transition: transform .18s ease, background .18s, color .18s, padding .18s; }
+.tag .pill small { display: none; font-size: 10.5px; font-weight: 400; color: var(--ink2); }
+.tag.on .pill { background: var(--ink); color: #fff; transform: translate(-50%, -100%) scale(1.12); }
+.tag.on .pill small { display: block; color: rgba(255, 255, 255, .7); margin-top: 1px; text-align: center; }
+.tag.on .dot { background: var(--ink); box-shadow: 0 0 0 2px #fff; }
+.tag.off { opacity: .0; }
+
+/* ---- centre reticle ---- */
+#reticle { position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none;
+  border-radius: 50%; border: 1.5px solid rgba(18, 19, 20, .55); transition: transform .18s ease, border-color .18s, opacity .25s; }
+#reticle i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(18, 19, 20, .7); }
+#reticle.on { transform: scale(.7); border-color: var(--ink); }
+body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
+
+/* ---- bars ---- */
+.bar { position: fixed; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%);
+  display: flex; gap: 8px; align-items: center; width: max-content; max-width: calc(100% - 24px); transition: opacity .3s; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px;
+  background: var(--paper); color: var(--ink); font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .14); }
+.pill.dark { background: var(--ink); color: #fff; }
+.pill.ghost { background: rgba(255, 255, 255, .72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.pill.active { background: var(--ink); color: #fff; }
+.pill img { width: 18px; height: 18px; }
+.pill:active { transform: scale(.97); }
+.pillgroup { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--paper); box-shadow: 0 2px 12px rgba(0, 0, 0, .14);
+  overflow-x: auto; scrollbar-width: none; }
+.pillgroup::-webkit-scrollbar { display: none; }
+.pillgroup button { height: 34px; padding: 0 13px; border-radius: 999px; font-size: 13.5px; font-weight: 500; white-space: nowrap; color: var(--ink2); }
+.pillgroup button.on { background: var(--ink); color: #fff; }
+
+
+.round { position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); top: calc(14px + var(--safe-t)); width: 42px; height: 42px;
+  border-radius: 50%; background: rgba(255, 255, 255, .85); display: grid; place-items: center; box-shadow: 0 2px 12px rgba(0, 0, 0, .14); }
+.round svg { width: 22px; height: 22px; }
+.round.on { background: var(--ink); color: #fff; }
+
+/* ---- loading + hints ---- */
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: #000; transition: opacity .5s; z-index: 10; }
+#loading .intrologo { width: min(62vw, 340px); height: auto; }
+#loading .bar { position: static; transform: none; width: 140px; height: 2px; background: rgba(255, 255, 255, .18); border-radius: 2px; overflow: hidden; }
+#loading .bar i { display: block; height: 100%; width: 0; background: #fff; transition: width .2s; }
+#loadtext { font-size: 12px; color: rgba(255, 255, 255, .6); }
+#loading.done { opacity: 0; pointer-events: none; }
+#hint { position: fixed; left: 50%; top: calc(14px + var(--safe-t)); transform: translateX(-50%); max-width: calc(100% - 90px);
+  padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .95); box-shadow: 0 4px 20px rgba(0, 0, 0, .15);
+  font-size: 13px; line-height: 1.35; text-align: center; z-index: 5; }
+#hint b { font-weight: 600; }
+
+
+/* ---- 360 bar, as the Unity A3-1 bar: white pills, dark only when selected / pressed ---- */
+#panobar { position: fixed; left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 24px); transition: opacity .3s; z-index: 3; }
+#panobar .mid { display: flex; align-items: center; gap: 8px; }
+#panobar.single { width: min(720px, calc(100% - 24px)); justify-content: space-between; }
+.btn { transition: background .15s, color .15s; }
+.btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#panobar .pill { height: 44px; padding: 0 18px 0 14px; gap: 8px; font-weight: 600; font-size: 15px; }
+#panobar .pill:active, .arrow:active { background: #d9d6d0; transform: none; }
+#btnOther .close { display: none; }
+#btnOther.open { background: #d9d6d0; }
+#btnOther.open .menu { display: none; }
+#btnOther.open .close { display: block; }
+.arrow { width: 44px; height: 44px; border-radius: 50%; background: var(--paper); color: var(--ink); display: grid; place-items: center;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .14); flex: none; }
+#views { height: 44px; padding: 4px; gap: 4px; }
+#views button { height: 36px; padding: 0 16px; color: var(--ink); font-weight: 600; font-size: 14.5px; }
+#views button:active { background: #d9d6d0; }
+#views button.on, #views button.on:active { background: var(--ink); color: #fff; }
+
+/* Other Spaces: small white popup straight above the button, left edges aligned; it rises and fades in */
+.poplist { position: fixed; width: max-content; max-width: calc(100% - 24px); max-height: 60vh; overflow-y: auto; padding: 10px;
+  border-radius: 20px; background: var(--paper); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); z-index: 4;
+  opacity: 0; transform: translateY(24px); pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.poplist.open { opacity: 1; transform: none; pointer-events: auto; }
+.poplist .hdr { padding: 6px 12px 8px; font-size: 11px; font-weight: 600; letter-spacing: .08em; color: #5a5e64; }
+.poprows button { display: flex; align-items: center; justify-content: space-between; gap: 22px; width: 100%; min-height: 42px; padding: 0 10px 0 12px;
+  border-radius: 12px; font-size: 15.5px; font-weight: 600; text-align: left; color: var(--ink); }
+.poprows button:active { background: var(--ink); color: #fff; }
+.poprows button:disabled { opacity: .35; }
+.poprows .chev { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* not enough room for one row (set by fitBar): [<] views [>] on top, Other Spaces and Back to model below */
+#panobar.stack, #panobar.stack.single { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; width: max-content; max-width: calc(100% - 24px); }
+#panobar.stack .mid { order: -1; grid-column: 1 / -1; justify-self: center; max-width: 100%; min-width: 0; }
+#panobar .mid, #views { min-width: 0; }
+#panobar.tight #views button { padding: 0 11px; font-size: 13.5px; }
+#panobar.tight .arrow { width: 40px; height: 40px; }
+#views.scroll { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); }
+#panobar .pill { flex: none; }
+/* stacked: the two side buttons meet at the screen centre, whatever their widths */
+#panobar.stack #btnOther { justify-self: end; }
+#panobar.stack #btnBack { justify-self: start; }
+/* lid closed: no name tags or reticle yet (as in Unity) */
+#tags, #reticle { transition: opacity .35s; }
+body.closed #tags, body.closed #reticle { opacity: 0; pointer-events: none; }
+body.closed #tags .pill { pointer-events: none; }
+
+/* ---- name tags as dots (11/29): the name shows only for the selected / pointed-at space ---- */
+.tag .pill, .tag .stem { opacity: 0; pointer-events: none; transition: opacity .18s; }
+.tag.on .pill, .tag.on .stem { opacity: 1; }
+.tag.on .pill { pointer-events: auto; }
+.tag .dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; box-shadow: 0 0 0 1.5px rgba(18, 19, 20, .6), 0 1px 4px rgba(0, 0, 0, .25); }
+.tag .hit { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: auto; }
+.tag.off .hit, body.ar .tag .hit, body.ar .tag.on .pill { pointer-events: none; }
+
+/* centre reticle only in AR (Android): the phone is moved to point; elsewhere you tap */
+#reticle { display: none; }
+body.ar #reticle { display: block; border-color: rgba(255, 255, 255, .9); }
+body.ar #reticle i { background: #fff; }
+body.ar, body.ar #gl { background: transparent; }
+#placehint { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 999px;
+  background: rgba(255, 255, 255, .9); font-size: 14px; font-weight: 500; white-space: nowrap; box-shadow: 0 2px 12px rgba(0, 0, 0, .15); }
+
+/* hub bar: wraps onto two centred rows when it does not fit */
+#hubbar { flex-wrap: wrap; justify-content: center; }
+#hubbar .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#btnSpaces.open { background: #d9d6d0; }
+
+/* start screen (AR phones): white pill on the black logo screen */
+#start { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 10px; }
+#start .pill { height: 46px; padding: 0 34px; font-weight: 600; }
+.textbtn { color: rgba(255, 255, 255, .75); font-size: 14px; padding: 6px 10px; }
+#loading.ready { pointer-events: auto; }
+body.ar #btnGyro { display: none !important; }
+#tools { position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); top: calc(14px + var(--safe-t)); display: flex; gap: 8px; z-index: 6; }
+#tools .round { position: static; }
+#btnReplay svg { width: 20px; height: 20px; }
+body.ar #btnReplay { background: rgba(255, 255, 255, .9); }
