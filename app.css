@@ -156,3 +156,13 @@ body.ar #btnGyro { display: none !important; }
 #tools .round { position: static; }
 #btnReplay svg { width: 20px; height: 20px; }
 body.ar #btnReplay { background: rgba(255, 255, 255, .9); }
+
+/* iPhone AR instructions card */
+#arsheet { position: fixed; inset: 0; z-index: 8; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(0, 0, 0, .35); padding: 16px 16px calc(16px + var(--safe-b)); }
+#arsheet .card { width: min(420px, 100%); background: var(--paper); border-radius: 22px; padding: 22px 20px 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
+#arsheet .ttl { font-size: 18px; font-weight: 600; margin-bottom: 10px; }
+#arsheet ol { margin: 0 0 18px; padding-left: 20px; font-size: 15px; line-height: 1.45; color: #2a2c2e; }
+#arsheet li { margin: 4px 0; }
+#arsheet .row { display: flex; gap: 10px; justify-content: flex-end; }
+#arsheet .pill img { width: 18px; height: 18px; }

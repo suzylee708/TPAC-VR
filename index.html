@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=20261129230145">
+<link rel="stylesheet" href="app.css?v=20261129230517">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -69,6 +69,21 @@
     </button>
   </div>
   <div id="hint" class="hidden"></div>
+  <!-- iPhone: instructions before AR Quick Look opens (its own banner does not show in the home screen app) -->
+  <div id="arsheet" class="hidden">
+    <div class="card">
+      <div class="ttl">View in AR</div>
+      <ol>
+        <li>Point your phone at the floor until the model appears on its plinth.</li>
+        <li>Tap <b>Open Model</b> on the plinth to take the lid off.</li>
+        <li>Tap the <b>Grand Hall</b> tag to see it rendered.</li>
+      </ol>
+      <div class="row">
+        <button id="arCancel" class="pill ghost">Cancel</button>
+        <a id="arGo" class="pill dark" rel="ar" href="#"><img alt="" src="images/ar-white.svg">Start AR</a>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="loading">
@@ -80,7 +95,7 @@
   <div id="loadtext"></div>
 </div>
 
-<script src="data.js?v=20261129230145"></script>
-<script type="module" src="app.js?v=20261129230145"></script>
+<script src="data.js?v=20261129230517"></script>
+<script type="module" src="app.js?v=20261129230517"></script>
 </body>
 </html>

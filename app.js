@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129230145';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129230517';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -371,19 +371,21 @@ function updatePlacing(frame) {
 // ---------------- B: AR Quick Look (iPhone) / Scene Viewer (Android) ----------------
 function updateARLink() {
   const a = $('btnAR');
-  // iPhone: one AR file (tools\phone_ar_usdz.py): plinth + model, lid on; tap the lid = open, tap the plinth = lid back,
-  // tap the Grand Hall = its render look. Quick Look's banner carries the instructions.
-  if (isIOS) a.href = `model/tpac_ar.usdz${V}#allowsContentScaling=0` +
-    '&checkoutTitle=' + encodeURIComponent('Point your phone at the floor') +
-    '&checkoutSubtitle=' + encodeURIComponent('Tap the lid to open the model · Tap the Grand Hall to see it rendered · Tap the plinth to close') +
-    '&callToAction=' + encodeURIComponent('Back to TPAC');
-  else if (isAndroid) {
+  // iPhone: one AR file (tools\phone_ar_usdz.py): plinth + model, lid on; Open / Close Model buttons on the plinth,
+  // Grand Hall tag = its render look. View in AR first shows the instructions card; its Start AR link opens Quick Look.
+  if (isIOS) {
+    a.removeAttribute('rel'); a.href = '#';
+    $('arGo').href = `model/tpac_ar.usdz${V}#allowsContentScaling=0`;
+  } else if (isAndroid) {
     const file = new URL(`model/${lidOpen ? 'tpac_ar_open' : 'tpac_ar_closed'}.glb${V}`, location.href).href;
     a.removeAttribute('rel');
     a.href = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(file)}&mode=ar_only&resizable=false&title=TPAC#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(location.href)};end;`;
   } else a.classList.add('hidden');
 }
 updateARLink();
+$('btnAR').addEventListener('click', (e) => { if (isIOS) { e.preventDefault(); $('arsheet').classList.remove('hidden'); } });
+$('arCancel').addEventListener('click', () => $('arsheet').classList.add('hidden'));
+$('arGo').addEventListener('click', () => setTimeout(() => $('arsheet').classList.add('hidden'), 400));
 
 // ---------------- phone motion (360 'look around by moving the phone' button) ----------------
 // (the Camera button / A+ camera-backed view was removed 11/29: it could not anchor the model on iPhone)
