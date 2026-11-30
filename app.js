@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129215925';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129221143';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -127,7 +127,16 @@ function buildBase() {
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.5, d * 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = -t - 0.001;
   turntable.add(sh);
+  // AR only: the Unity hub plinth (Plinth_Real 1.25 x 0.9 x 1.0 m, white body), top = model-local y -1.83,
+  // centre = model-local (46.0, -51.8) in the GLB frame; it stands on the floor where the model is placed
+  const top = toHub([46.0, -1.83, -51.8]);
+  plinth = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.9, 1.0),
+    new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.86, 0.85, 0.82, THREE.SRGBColorSpace), roughness: 0.9 }));
+  plinth.position.set(top.x, top.y - 0.45, top.z);
+  plinth.visible = false;
+  turntable.add(plinth);
 }
+let plinth = null;
 
 // Unity desktop start view: camera at Unity-local (-46.0, 67.3, -216.8) of the model = GLB (46.0, 67.3, -216.8)
 function frameStart() {
@@ -298,6 +307,7 @@ async function startAR() {
   await renderer.xr.setSession(xrSession);
   hitSource = await xrSession.requestHitTestSource({ space: await xrSession.requestReferenceSpace('viewer') });
   document.body.classList.add('ar');
+  if (plinth) plinth.visible = true;
   $('loading').classList.add('done');
   hub.background = null; controls.enabled = false;
   $('btnAR').classList.add('hidden'); $('btnMove').classList.remove('hidden');
@@ -307,6 +317,7 @@ async function startAR() {
   xrSession.addEventListener('select', () => { if (placed && mode === 'hub' && focus) openSpace(focus); });
   xrSession.addEventListener('end', () => {
     xrSession = null; hitSource = null; renderer.xr.enabled = false;
+    if (plinth) plinth.visible = false;
     document.body.classList.remove('ar'); hub.background = BG; controls.enabled = true;
     $('btnAR').classList.remove('hidden'); $('btnMove').classList.add('hidden'); $('placehint').classList.add('hidden');
     turntable.visible = true; turntable.position.set(0, 0, 0); turntable.rotation.set(0, 0, 0); placeRing.visible = false;
@@ -328,8 +339,11 @@ function updatePlacing(frame) {
   if (!placeSince) placeSince = performance.now();
   if (performance.now() - placeSince < 700) return;
   renderer.xr.getCamera().getWorldPosition(_cp);
-  turntable.position.copy(_hp);
-  turntable.rotation.set(0, Math.atan2(-(_cp.x - _hp.x), -(_cp.z - _hp.z)), 0);
+  // the plinth stands on the hit point (its centre, its foot on the floor); the model sits on it at 0.9 m as in the hub
+  const yaw = Math.atan2(-(_cp.x - _hp.x), -(_cp.z - _hp.z));
+  turntable.rotation.set(0, yaw, 0);
+  const foot = plinth ? new THREE.Vector3(plinth.position.x, plinth.position.y - 0.45, plinth.position.z).applyEuler(turntable.rotation) : new THREE.Vector3();
+  turntable.position.copy(_hp).sub(foot);
   turntable.visible = true; placed = true; placeRing.visible = false;
   $('placehint').classList.add('hidden');
 }
@@ -337,8 +351,12 @@ function updatePlacing(frame) {
 // ---------------- B: AR Quick Look (iPhone) / Scene Viewer (Android) ----------------
 function updateARLink() {
   const a = $('btnAR');
-  // EXPERIMENT 11/29: with the lid open, the AR file is the Grand Hall test (tap the Grand Hall = render look, tap again = clay)
-  if (isIOS) a.href = `model/${lidOpen ? 'tpac_open_ghtest' : 'tpac_closed'}.usdz${V}#allowsContentScaling=0`;
+  // iPhone: one AR file (tools\phone_ar_usdz.py): plinth + model, lid on; tap the lid = open, tap the plinth = lid back,
+  // tap the Grand Hall = its render look. Quick Look's banner carries the instructions.
+  if (isIOS) a.href = `model/tpac_ar.usdz${V}#allowsContentScaling=0` +
+    '&checkoutTitle=' + encodeURIComponent('Point your phone at the floor') +
+    '&checkoutSubtitle=' + encodeURIComponent('Tap the lid to open the model · Tap the Grand Hall to see it rendered · Tap the plinth to close') +
+    '&callToAction=' + encodeURIComponent('Back to TPAC');
   else if (isAndroid) {
     const file = new URL(`model/${lidOpen ? 'tpac_ar_open' : 'tpac_ar_closed'}.glb${V}`, location.href).href;
     a.removeAttribute('rel');
