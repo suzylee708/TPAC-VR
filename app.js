@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129230804';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129231735';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -373,17 +373,19 @@ function updateARLink() {
   const a = $('btnAR');
   // iPhone: one AR file (tools\phone_ar_usdz.py): plinth + model, lid on; Open / Close Model buttons on the plinth,
   // Grand Hall tag = its render look. View in AR first shows the instructions card; its Start AR link opens Quick Look.
+  // View in AR is a plain button (11/29): as an <a rel="ar"> Safari opened Quick Look itself and the card never showed
   if (isIOS) {
-    a.removeAttribute('rel'); a.href = '#';
     $('arGo').href = `model/tpac_ar.usdz${V}#allowsContentScaling=0`;
   } else if (isAndroid) {
     const file = new URL(`model/${lidOpen ? 'tpac_ar_open' : 'tpac_ar_closed'}.glb${V}`, location.href).href;
-    a.removeAttribute('rel');
-    a.href = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(file)}&mode=ar_only&resizable=false&title=TPAC#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(location.href)};end;`;
+    a.dataset.href = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(file)}&mode=ar_only&resizable=false&title=TPAC#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(location.href)};end;`;
   } else a.classList.add('hidden');
 }
 updateARLink();
-$('btnAR').addEventListener('click', (e) => { if (isIOS) { e.preventDefault(); $('arsheet').classList.remove('hidden'); } });
+$('btnAR').addEventListener('click', () => {
+  if (isIOS) $('arsheet').classList.remove('hidden');
+  else if (isAndroid && $('btnAR').dataset.href) location.href = $('btnAR').dataset.href;
+});
 $('arCancel').addEventListener('click', () => $('arsheet').classList.add('hidden'));
 $('arGo').addEventListener('click', () => setTimeout(() => $('arsheet').classList.add('hidden'), 400));
 
