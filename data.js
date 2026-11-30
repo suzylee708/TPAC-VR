@@ -1,5 +1,5 @@
 ﻿window.TPAC = {
-    "built":  "2026-11-29 23:17",
+    "built":  "2026-11-29 23:27",
     "spaces":  [
                    {
                        "id":  "EXTERIOR",
@@ -150,8 +150,8 @@
                    {
                        "id":  "GRAND HALL",
                        "name":  "Grand Hall",
-                       "subtitle":  "Main Hall ",
-                       "level":  "2600 Seats",
+                       "subtitle":  "2600 Seats",
+                       "level":  "",
                        "group":  "GRAND_HALL",
                        "anchor":  [
                                       76.600,
@@ -215,7 +215,7 @@
                    {
                        "id":  "DANCE \u0026 OPERA HALL",
                        "name":  "Dance \u0026 Opera Hall",
-                       "subtitle":  "",
+                       "subtitle":  "650 Seats",
                        "level":  "",
                        "group":  "DANCE_HALL",
                        "anchor":  [
