@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129222400';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261129222625';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -120,23 +120,41 @@ function buildBase() {
   const w = modelSize.x + 0.04, d = modelSize.z + 0.04, t = 0.018;
   const board = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
   board.position.y = -t / 2 - 0.0005;
-  turntable.add(board);
+  turntable.add(board); baseParts.push(board);
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 10, 64, 64, 64);
   gr.addColorStop(0, 'rgba(0,0,0,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.5, d * 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = -t - 0.001;
-  turntable.add(sh);
-  // AR only: the Unity hub plinth (Plinth_Real 1.25 x 0.9 x 1.0 m, white body), top = model-local y -1.83,
-  // centre = model-local (46.0, -51.8) in the GLB frame; it stands on the floor where the model is placed
-  const top = toHub([46.0, -1.83, -51.8]);
-  plinth = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.9, 1.0),
-    new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.86, 0.85, 0.82, THREE.SRGBColorSpace), roughness: 0.9 }));
-  plinth.position.set(top.x, top.y - 0.45, top.z);
-  plinth.visible = false;
-  turntable.add(plinth);
+  turntable.add(sh); baseParts.push(sh);
+  // AR only: the Unity hub plinth itself (HUB/Plinth_Real: rounded corners, white body, dark kick, clay board,
+  // 1.25 x 1.0 x 0.9 m), exported in the model frame (tools\phone_ar_usdz.py -> model/tpac_plinth.glb), and a soft floor shadow
+  plinth = new THREE.Group(); plinth.visible = false; turntable.add(plinth);
+  if (window.TPAC_DEBUG) window.TPAC_DEBUG.plinth = plinth;
+  new GLTFLoader().load('model/tpac_plinth.glb' + V, (g) => {
+    const p = g.scene;
+    p.traverse((o) => {
+      if (!o.isMesh) return;
+      const n = (o.material?.name || '').toUpperCase();
+      const rgb = n.includes('KICK') ? [0.16, 0.16, 0.16] : n.includes('BODY') ? [0.86, 0.85, 0.82] : [0.965, 0.96, 0.95];
+      o.material = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace), roughness: 0.9 });
+    });
+    p.position.copy(offset).negate().multiplyScalar(SCALE); p.scale.setScalar(SCALE);   // same frame as the model
+    plinth.add(p);
+    const bb = new THREE.Box3().setFromObject(p);
+    plinth.userData.foot = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2);
+    // floor shadow (Unity FloorShadow: 3.05 x 2.8 m soft dark patch under the plinth)
+    const sc = document.createElement('canvas'); sc.width = sc.height = 256;
+    const sx = sc.getContext('2d'); const sg = sx.createRadialGradient(128, 128, 30, 128, 128, 128);
+    sg.addColorStop(0, 'rgba(0,0,0,0.35)'); sg.addColorStop(0.45, 'rgba(0,0,0,0.18)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    sx.fillStyle = sg; sx.fillRect(0, 0, 256, 256);
+    const fs = new THREE.Mesh(new THREE.PlaneGeometry(3.05, 2.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+    fs.rotation.x = -Math.PI / 2; fs.position.copy(plinth.userData.foot); fs.position.y += 0.002;
+    plinth.add(fs);
+  });
 }
 let plinth = null;
+const baseParts = [];                         // the 3D view board + shadow (AR uses the Unity plinth and its board)
 
 // Unity desktop start view: camera at Unity-local (-46.0, 67.3, -216.8) of the model = GLB (46.0, 67.3, -216.8)
 function frameStart() {
@@ -308,6 +326,7 @@ async function startAR() {
   hitSource = await xrSession.requestHitTestSource({ space: await xrSession.requestReferenceSpace('viewer') });
   document.body.classList.add('ar');
   if (plinth) plinth.visible = true;
+  baseParts.forEach((o) => { o.visible = false; });
   $('loading').classList.add('done');
   hub.background = null; controls.enabled = false;
   $('btnAR').classList.add('hidden'); $('btnMove').classList.remove('hidden');
@@ -318,6 +337,7 @@ async function startAR() {
   xrSession.addEventListener('end', () => {
     xrSession = null; hitSource = null; renderer.xr.enabled = false;
     if (plinth) plinth.visible = false;
+    baseParts.forEach((o) => { o.visible = true; });
     document.body.classList.remove('ar'); hub.background = BG; controls.enabled = true;
     $('btnAR').classList.remove('hidden'); $('btnMove').classList.add('hidden'); $('placehint').classList.add('hidden');
     turntable.visible = true; turntable.position.set(0, 0, 0); turntable.rotation.set(0, 0, 0); placeRing.visible = false;
@@ -342,7 +362,7 @@ function updatePlacing(frame) {
   // the plinth stands on the hit point (its centre, its foot on the floor); the model sits on it at 0.9 m as in the hub
   const yaw = Math.atan2(-(_cp.x - _hp.x), -(_cp.z - _hp.z));
   turntable.rotation.set(0, yaw, 0);
-  const foot = plinth ? new THREE.Vector3(plinth.position.x, plinth.position.y - 0.45, plinth.position.z).applyEuler(turntable.rotation) : new THREE.Vector3();
+  const foot = plinth?.userData.foot ? plinth.userData.foot.clone().applyEuler(turntable.rotation) : new THREE.Vector3();
   turntable.position.copy(_hp).sub(foot);
   turntable.visible = true; placed = true; placeRing.visible = false;
   $('placehint').classList.add('hidden');
