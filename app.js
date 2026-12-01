@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261201023811';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261201113153';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -306,7 +306,7 @@ function buildSpaces() {
 buildSpaces();
 function placeSpaces() {
   const r = $('btnSpaces').getBoundingClientRect(), bar = $('hubbar').getBoundingClientRect(), L = $('spacelist');
-  L.style.left = Math.max(12, Math.min(r.left, innerWidth - L.offsetWidth - 12)) + 'px';
+  L.style.left = Math.max(12 + SAFE.l, Math.min(r.left, innerWidth - L.offsetWidth - 12 - SAFE.r)) + 'px';
   L.style.bottom = (innerHeight - bar.top + 14) + 'px';
 }
 function openSpaces() { spacesOpen = true; placeSpaces(); $('spacelist').classList.add('open'); $('btnSpaces').classList.add('open'); $('spacesLabel').textContent = 'Close'; }
@@ -502,7 +502,7 @@ for (const s of DATA.spaces) s.views.forEach((v, i) => ALL.push({ s, i }));
 function applyView(s, i) {                   // while dark: the camera takes the view's start direction and zoom at once
   const v = s.views[i];
   cur = { s, i };
-  look.yaw = v.yaw; look.pitch = THREE.MathUtils.clamp(v.pitch, -60, 60); look.fov = v.fov > 0 ? v.fov : 75; look.vy = 0;
+  lastYP = null; look.yaw = v.yaw; look.pitch = THREE.MathUtils.clamp(v.pitch, -60, 60); look.fov = v.fov > 0 ? v.fov : 75; look.vy = 0;
   // AR: the phone looks around by itself; turn the sphere so the view's start direction is where the phone points now
   sphere.rotation.set(0, 0, 0);
   if (inAR()) {
@@ -536,6 +536,7 @@ async function comeUp(sec) {
 async function openSpace(s, i = 0) {
   if (!s.views.length || busy) return;
   if (mode === 'pano') return cutTo(s, i);
+  closeSpaces(); closeList();                  // 12/01 user: no sub panel left open across a screen change
   busy = true; setFocus(null);
   const token = ++loadToken;
   const viewP = loadView(s.views[i]);
@@ -592,11 +593,14 @@ function showBar(on) { $('panobar').classList.toggle('hidden', !on); $('btnGyro'
 function buildPanoBar() {
   const s = cur.s, box = $('views');
   box.innerHTML = '';
-  const multi = s.views.length > 1;
+  // 12/01 (as Unity TPAC_PanoramaUI 11/30): a single-view space shows its own name in the middle, marked as the current
+  // one, so the bar keeps the same shape everywhere and says where you are
+  const nameOnly = s.views.length === 1;
+  const multi = s.views.length > 1 || nameOnly;
   $('panobar').classList.toggle('single', !multi);
   box.classList.toggle('hidden', !multi);
   s.views.forEach((v, i) => {
-    const b = document.createElement('button'); b.textContent = v.name;
+    const b = document.createElement('button'); b.textContent = nameOnly ? s.name : v.name;
     b.addEventListener('click', () => cutTo(s, i));
     box.appendChild(b);
   });
@@ -625,7 +629,7 @@ function fitBar() {
   const bar = $('panobar'), views = $('views');
   if (bar.classList.contains('hidden')) return;
   bar.classList.remove('stack', 'tight');
-  const room = innerWidth - 24;
+  const room = innerWidth - SAFE.l - SAFE.r - 24;
   // natural width of one row: the two side buttons at their own size + [<] views [>] at full length
   const need = $('btnOther').offsetWidth + $('btnBack').offsetWidth + bar.querySelector('.mid').scrollWidth + 2 * 14;
   if (need > room) bar.classList.add('stack');
@@ -634,16 +638,35 @@ function fitBar() {
   updateBarState();
   if (listOpen) placeList();
 }
-addEventListener('resize', () => requestAnimationFrame(fitBar));
+// 12/01 user: in landscape the camera covered the left of the bar while the right kept an empty margin. iOS reports the
+// same inset on both sides; only the side the camera is on needs it (screen angle 90 = camera left, 270 = camera right).
+const SAFE = { l: 0, r: 0 };
+const _probe = document.createElement('div');
+_probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)';
+document.body.appendChild(_probe);
+function updateSafe() {
+  const cs = getComputedStyle(_probe), il = parseFloat(cs.paddingLeft) || 0, ir = parseFloat(cs.paddingRight) || 0;
+  const ang = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
+  if (innerWidth > innerHeight && (il > 0 || ir > 0)) {
+    const m = Math.max(il, ir);
+    SAFE.l = ang === 90 ? m : 0; SAFE.r = ang === 270 ? m : 0;
+    if (ang !== 90 && ang !== 270) { SAFE.l = il; SAFE.r = ir; }
+  } else { SAFE.l = il; SAFE.r = ir; }
+  document.documentElement.style.setProperty('--sl', SAFE.l + 'px');
+  document.documentElement.style.setProperty('--sr', SAFE.r + 'px');
+}
+updateSafe();
+addEventListener('orientationchange', () => setTimeout(() => { updateSafe(); fitBar(); }, 250));
+addEventListener('resize', () => requestAnimationFrame(() => { updateSafe(); fitBar(); if (spacesOpen) placeSpaces(); }));
 let listOpen = false;
 function placeList() {
   // left edge on the Other Spaces button, bottom just above the whole bar (on a tall phone the bar has two rows)
   const r = $('btnOther').getBoundingClientRect(), bar = $('panobar').getBoundingClientRect(), L = $('otherlist');
-  L.style.left = Math.max(12, r.left) + 'px';
+  L.style.left = Math.max(12 + SAFE.l, Math.min(r.left, innerWidth - L.offsetWidth - 12 - SAFE.r)) + 'px';
   L.style.bottom = (innerHeight - bar.top + 14) + 'px';
 }
-function openList() { listOpen = true; placeList(); $('otherlist').classList.add('open'); $('btnOther').classList.add('open'); $('otherLabel').textContent = 'Close'; }
-function closeList() { listOpen = false; $('otherlist').classList.remove('open'); $('btnOther').classList.remove('open'); $('otherLabel').textContent = 'Other Spaces'; }
+function openList() { listOpen = true; $('panobar').classList.add('listopen'); placeList(); $('otherlist').classList.add('open'); $('btnOther').classList.add('open'); $('otherLabel').textContent = 'Close'; }
+function closeList() { listOpen = false; $('panobar').classList.remove('listopen'); $('otherlist').classList.remove('open'); $('btnOther').classList.remove('open'); $('otherLabel').textContent = 'Other Spaces'; }
 $('btnOther').addEventListener('click', () => (listOpen ? closeList() : openList()));
 $('btnPrev').addEventListener('click', () => step(-1));
 $('btnNext').addEventListener('click', () => step(1));
@@ -673,8 +696,19 @@ canvas.addEventListener('pointerup', () => { pf0 = 0; });
 canvas.addEventListener('pointerdown', () => { if (listOpen) closeList(); });
 canvas.addEventListener('wheel', (e) => { if (mode === 'pano') look.fov = THREE.MathUtils.clamp(look.fov + Math.sign(e.deltaY) * 5, 25, 100); }, { passive: true });
 
+// 12/01 user (as SUNY): the bar steps back while the view turns, by finger or by phone motion, and returns 1.4 s after
+let lookTimer = 0, lastYP = null;
+function looking() {
+  if (mode !== 'pano') return;
+  document.body.classList.add('looking');
+  clearTimeout(lookTimer); lookTimer = setTimeout(() => document.body.classList.remove('looking'), 1400);
+}
 function updatePanoCam(dt) {
   if (!touches.size && !look.gyro && Math.abs(look.vy) > 0.01) { look.yaw += look.vy * dt; look.vy *= Math.pow(0.04, dt); }
+  if (mode === 'pano') {
+    if (lastYP && Math.abs(look.yaw - lastYP[0]) + Math.abs(look.pitch - lastYP[1]) > 0.25) looking();
+    lastYP = [look.yaw, look.pitch];
+  } else lastYP = null;
   if (look.gyro && orient.ok) {
     panoCam.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), look.gyroOff).multiply(orient.q);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(panoCam.quaternion);
