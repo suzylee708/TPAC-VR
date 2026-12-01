@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261201113153';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261201144748';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -533,10 +533,13 @@ async function comeUp(sec) {
   await nextFrame(); await nextFrame();      // the new camera and image are drawn while still dark
   await ramp(sec, (k) => { U.dim.value = k; });
 }
+let hubView = null;
 async function openSpace(s, i = 0) {
   if (!s.views.length || busy) return;
   if (mode === 'pano') return cutTo(s, i);
   closeSpaces(); closeList();                  // 12/01 user: no sub panel left open across a screen change
+  // 12/01 user (as Unity): Back to Model returns to the model view you left, with the venue you had picked
+  hubView = { pos: camera.position.clone(), target: controls.target.clone(), focus };
   busy = true; setFocus(null);
   const token = ++loadToken;
   const viewP = loadView(s.views[i]);
@@ -578,6 +581,9 @@ async function backToModel() {
   document.body.classList.remove('pano');
   $('hubbar').classList.remove('hidden');
   mode = 'hub';
+  if (hubView && !inAR()) { camera.position.copy(hubView.pos); controls.target.copy(hubView.target); controls.update(); }
+  if (hubView && hubView.focus && tagsLive()) setFocus(hubView.focus);
+  hubView = null;
   await ramp(0.4, (k) => { U.opacity.value = 1 - k; });
   busy = false;
 }
@@ -649,7 +655,9 @@ function updateSafe() {
   const ang = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
   if (innerWidth > innerHeight && (il > 0 || ir > 0)) {
     const m = Math.max(il, ir);
-    SAFE.l = ang === 90 ? m : 0; SAFE.r = ang === 270 ? m : 0;
+    // 12/01 user: the side away from the camera was too tight -> half the inset there
+    const h = Math.round(m * 0.5);
+    SAFE.l = ang === 90 ? m : h; SAFE.r = ang === 270 ? m : h;
     if (ang !== 90 && ang !== 270) { SAFE.l = il; SAFE.r = ir; }
   } else { SAFE.l = il; SAFE.r = ir; }
   document.documentElement.style.setProperty('--sl', SAFE.l + 'px');
