@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261201144748';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261201164829';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -705,16 +705,24 @@ canvas.addEventListener('pointerdown', () => { if (listOpen) closeList(); });
 canvas.addEventListener('wheel', (e) => { if (mode === 'pano') look.fov = THREE.MathUtils.clamp(look.fov + Math.sign(e.deltaY) * 5, 25, 100); }, { passive: true });
 
 // 12/01 user (as SUNY): the bar steps back while the view turns, by finger or by phone motion, and returns 1.4 s after
-let lookTimer = 0, lastYP = null;
+let lookTimer = 0, lastYP = null, lookHold = 0;
+// 12/01 user: with phone motion on, the bar stayed faint even while tapping it -> a touch on the bar (or any button) brings
+// it back at once and keeps it up for 2.5 s; phone motion only counts when it is a real turn (over 25 deg/s), not hand shake
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest && e.target.closest('#panobar, .poplist, button')) {
+    lookHold = performance.now() + 2500; clearTimeout(lookTimer); document.body.classList.remove('looking');
+  }
+}, true);
 function looking() {
-  if (mode !== 'pano') return;
+  if (mode !== 'pano' || performance.now() < lookHold) return;
   document.body.classList.add('looking');
   clearTimeout(lookTimer); lookTimer = setTimeout(() => document.body.classList.remove('looking'), 1400);
 }
 function updatePanoCam(dt) {
   if (!touches.size && !look.gyro && Math.abs(look.vy) > 0.01) { look.yaw += look.vy * dt; look.vy *= Math.pow(0.04, dt); }
   if (mode === 'pano') {
-    if (lastYP && Math.abs(look.yaw - lastYP[0]) + Math.abs(look.pitch - lastYP[1]) > 0.25) looking();
+    const dd = lastYP ? Math.abs(look.yaw - lastYP[0]) + Math.abs(look.pitch - lastYP[1]) : 0;
+    if (lastYP && (look.gyro ? dd / Math.max(dt, 1e-3) > 25 : dd > 0.25)) looking();
     lastYP = [look.yaw, look.pitch];
   } else lastYP = null;
   if (look.gyro && orient.ok) {
