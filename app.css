@@ -21,10 +21,10 @@ html:has(#loading:not(.done)), html:has(#loading:not(.done)) body { background: 
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 .hidden { display: none !important; }
 
-#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#gl { position: fixed; top: 0; left: 0; right: 0; bottom: var(--vvb, 0px); width: 100%; display: block; }   /* --vvb: see relayout() in app.js */
 
 /* ---- name tags ---- */
-#tags { position: fixed; inset: 0; pointer-events: none; }
+#tags { position: fixed; inset: 0; bottom: var(--vvb, 0px); pointer-events: none; }
 .tag { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
 .tag .stem { position: absolute; left: -0.5px; width: 1px; background: rgba(18, 19, 20, .45); transform-origin: bottom; }
 .tag .dot { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
@@ -69,7 +69,7 @@ body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
 .round.on { background: var(--ink); color: #fff; }
 
 /* ---- loading + hints ---- */
-#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+#loading { position: fixed; inset: 0; bottom: var(--vvb, 0px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
   background: #000; transition: opacity .5s; z-index: 10; }
 #loading .intrologo { width: min(62vw, 340px); height: auto; }
 #loading .bar { position: static; transform: none; width: 140px; height: 2px; background: rgba(255, 255, 255, .18); border-radius: 2px; overflow: hidden; }
@@ -164,7 +164,7 @@ body.ar #btnGyro { display: none !important; }
 body.ar #btnReplay { background: rgba(255, 255, 255, .9); }
 
 /* iPhone AR instructions card */
-#arsheet { position: fixed; inset: 0; z-index: 8; display: flex; align-items: flex-end; justify-content: center;
+#arsheet { position: fixed; inset: 0; bottom: var(--vvb, 0px); z-index: 8; display: flex; align-items: flex-end; justify-content: center;
   background: rgba(0, 0, 0, .35); padding: 16px 16px calc(16px + var(--safe-b)); }
 #arsheet .card { width: min(420px, 100%); background: var(--paper); border-radius: 22px; padding: 22px 20px 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
 #arsheet .ttl { font-size: 18px; font-weight: 600; margin-bottom: 10px; }

@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202151104';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202151321';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -16,6 +16,7 @@ const isIOS = /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' &&
 const isAndroid = /Android/.test(UA);
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const $ = (id) => document.getElementById(id);
+let VH = innerHeight;                          // the real screen height for layout (relayout() keeps it; 12/02)
 // the browser bars follow the logo screen: black while it shows, the page colour after (user 11/30: white bands)
 {
   const meta = document.querySelector('meta[name="theme-color"]'), L = document.getElementById('loading');
@@ -201,7 +202,7 @@ const _v = new THREE.Vector3();
 const viewCam = () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
 function project(p, obj) {
   _v.copy(p).applyMatrix4(obj.matrixWorld).project(viewCam());
-  return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * innerHeight, behind: _v.z > 1 };
+  return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * VH, behind: _v.z > 1 };
 }
 const _camW = new THREE.Vector3();
 function updateTags() {
@@ -242,7 +243,7 @@ function pickAt(x, y, slack) {
   }
   if (best) return best;
   const vc = viewCam();
-  ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), vc.isArrayCamera && vc.cameras.length ? vc.cameras[0] : vc);
+  ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / VH) * 2 + 1), vc.isArrayCamera && vc.cameras.length ? vc.cameras[0] : vc);
   const meshes = [];
   for (const [name, g] of Object.entries(groups)) if (g.node.visible) meshes.push(...g.meshes);
   const hit = ray.intersectObjects(meshes, false)[0];
@@ -745,14 +746,17 @@ updateSafe();
 function relayout(withResize = true) {
   // 12/02 review: the 3D view could stay stretched when iOS reported the new size late -> resize() on every pass
   if (scrollX || scrollY) window.scrollTo(0, 0);
-  document.documentElement.style.setProperty('--apph', innerHeight + 'px');
-  // 12/02 user (iPhone, portrait): now and then the bottom buttons sat ~60 px too high. Fixed elements hang on Safari's
-  // layout viewport; after a turn, an app switch or a return from AR Quick Look, Safari can keep that one shorter than
-  // (or shifted from) what is on screen. --vvb = how far the screen's real bottom lies below the layout bottom, so the
-  // bars always sit on the visible bottom.
-  const vv = window.visualViewport;
-  const vvb = vv ? Math.round(document.documentElement.clientHeight - (vv.offsetTop + vv.height)) : 0;
-  document.documentElement.style.setProperty('--vvb', (Math.abs(vvb) > 1 ? vvb : 0) + 'px');
+  // 12/02 user (iPhone, portrait): now and then the whole screen sat ~50-60 px too high (buttons up, an empty band under
+  // the AR card). That is the iOS home-screen app bug with a see-through status bar: after a turn or an app switch the
+  // page's viewport loses the status bar height at the bottom. -> VH = the real screen height there (Safari: the visible
+  // area), --vvb = how far that bottom lies below the page's viewport bottom; full-screen layers and the bars use it.
+  const vv = window.visualViewport, ch = document.documentElement.clientHeight;
+  if (isIOS && isStandalone && screen.width && screen.height) {
+    VH = innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+  } else VH = vv ? Math.round(vv.offsetTop + vv.height) : innerHeight;
+  if (Math.abs(VH - ch) <= 1 || VH < ch * 0.6) VH = ch;            // no gap, or a reading to distrust (keyboard etc.)
+  document.documentElement.style.setProperty('--apph', VH + 'px');
+  document.documentElement.style.setProperty('--vvb', (ch - VH) + 'px');
   updateSafe(); fitBar();
   if (withResize) { resize(); if (!$('motiontip').classList.contains('hidden')) showMotionTip(); if (spacesOpen) placeSpaces(); }
 }
@@ -789,7 +793,7 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#moti
 // drag to look, pinch / wheel to zoom
 function panoDrag(dx, dy) {
   if (touches.size > 1 || busy) return;
-  const k = look.fov / innerHeight;
+  const k = look.fov / VH;
   if (look.gyro) look.gyroOff += dx * k * D2R;
   else { look.yaw -= dx * k; look.pitch = THREE.MathUtils.clamp(look.pitch + dy * k, -85, 85); look.vy = -dx * k * 60; }
 }
@@ -827,7 +831,7 @@ function updatePanoCam(dt) {
     look.yaw = Math.atan2(f.x, -f.z) / D2R; look.pitch = Math.asin(THREE.MathUtils.clamp(f.y, -1, 1)) / D2R;
   } else panoCam.rotation.set(look.pitch * D2R, -look.yaw * D2R, 0, 'YXZ');
   // the saved field of view is vertical on a wide screen; on a tall phone keep it as the horizontal one
-  const a = innerWidth / innerHeight;
+  const a = innerWidth / VH;
   const vfov = a >= 1 ? look.fov : Math.min(115, 2 * Math.atan(Math.tan(look.fov * D2R / 2) / a) / D2R);
   if (snapFov) { panoCam.fov = vfov; snapFov = false; panoCam.updateProjectionMatrix(); }
   else if (Math.abs(panoCam.fov - vfov) > 0.01) { panoCam.fov += (vfov - panoCam.fov) * Math.min(1, dt * 12); panoCam.updateProjectionMatrix(); }
@@ -883,8 +887,8 @@ function fitDist(aspect) {
 let lastAspect = 0;
 function resize() {
   if (renderer.xr.isPresenting) return;
-  const a = innerWidth / innerHeight;
-  renderer.setSize(innerWidth, innerHeight, false);
+  const a = innerWidth / VH;
+  renderer.setSize(innerWidth, VH, false);
   camera.aspect = panoCam.aspect = a;
   camera.updateProjectionMatrix(); panoCam.updateProjectionMatrix();
   // phone turned (portrait <-> landscape): same view direction, the distance rescaled so the model fits as before
@@ -917,7 +921,7 @@ renderer.setAnimationLoop((time, frame) => {
     document.body.classList.toggle('closed', !live);
     if (mode === 'hub' && !busy) {
       if (!live) setFocus(null);
-      else if (ar) setFocus(pickAt(innerWidth / 2, innerHeight / 2, 18));   // AR: the reticle points (Unity hover)
+      else if (ar) setFocus(pickAt(innerWidth / 2, VH / 2, 18));   // AR: the reticle points (Unity hover)
     }
   }
   if (ar) {
