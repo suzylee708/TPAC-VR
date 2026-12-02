@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202150141';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202151104';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -310,7 +310,7 @@ buildSpaces();
 function placeSpaces() {
   const r = $('btnSpaces').getBoundingClientRect(), bar = $('hubbar').getBoundingClientRect(), L = $('spacelist');
   L.style.left = Math.max(12 + SAFE.l, Math.min(r.left, innerWidth - L.offsetWidth - 12 - SAFE.r)) + 'px';
-  L.style.bottom = (innerHeight - bar.top + 14) + 'px';
+  L.style.bottom = (document.documentElement.clientHeight - bar.top + 14) + 'px';   // layout-viewport frame, as the bar
 }
 function openSpaces() { spacesOpen = true; placeSpaces(); $('spacelist').classList.add('open'); $('btnSpaces').classList.add('open'); $('spacesLabel').textContent = 'Close'; }
 function closeSpaces() { spacesOpen = false; $('spacelist').classList.remove('open'); $('btnSpaces').classList.remove('open'); $('spacesLabel').textContent = 'Spaces'; }
@@ -746,19 +746,31 @@ function relayout(withResize = true) {
   // 12/02 review: the 3D view could stay stretched when iOS reported the new size late -> resize() on every pass
   if (scrollX || scrollY) window.scrollTo(0, 0);
   document.documentElement.style.setProperty('--apph', innerHeight + 'px');
+  // 12/02 user (iPhone, portrait): now and then the bottom buttons sat ~60 px too high. Fixed elements hang on Safari's
+  // layout viewport; after a turn, an app switch or a return from AR Quick Look, Safari can keep that one shorter than
+  // (or shifted from) what is on screen. --vvb = how far the screen's real bottom lies below the layout bottom, so the
+  // bars always sit on the visible bottom.
+  const vv = window.visualViewport;
+  const vvb = vv ? Math.round(document.documentElement.clientHeight - (vv.offsetTop + vv.height)) : 0;
+  document.documentElement.style.setProperty('--vvb', (Math.abs(vvb) > 1 ? vvb : 0) + 'px');
   updateSafe(); fitBar();
-  if (withResize) { resize(); if (!$('motiontip').classList.contains('hidden')) showMotionTip(); }
+  if (withResize) { resize(); if (!$('motiontip').classList.contains('hidden')) showMotionTip(); if (spacesOpen) placeSpaces(); }
 }
 relayout(false);                               // at start: resize() runs later, once its state exists
 addEventListener('orientationchange', () => { for (const t of [60, 300, 700, 1200]) setTimeout(relayout, t); });
 window.visualViewport?.addEventListener('resize', () => requestAnimationFrame(() => relayout()));
+window.visualViewport?.addEventListener('scroll', () => requestAnimationFrame(() => relayout()));
+// coming back to the page (app switch, AR Quick Look, back from another tab): Safari may hand back a stale layout
+const _back = () => { for (const t of [0, 250, 700]) setTimeout(relayout, t); };
+addEventListener('pageshow', _back);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) _back(); });
 addEventListener('resize', () => requestAnimationFrame(() => { relayout(); if (spacesOpen) placeSpaces(); }));
 let listOpen = false;
 function placeList() {
   // left edge on the Other Spaces button, bottom just above the whole bar (on a tall phone the bar has two rows)
   const r = $('btnOther').getBoundingClientRect(), bar = $('panobar').getBoundingClientRect(), L = $('otherlist');
   L.style.left = Math.max(12 + SAFE.l, Math.min(r.left, innerWidth - L.offsetWidth - 12 - SAFE.r)) + 'px';
-  L.style.bottom = (innerHeight - bar.top + 14) + 'px';
+  L.style.bottom = (document.documentElement.clientHeight - bar.top + 14) + 'px';   // layout-viewport frame, as the bar
 }
 function openList() { listOpen = true; $('panobar').classList.add('listopen'); placeList(); $('otherlist').classList.add('open'); $('btnOther').classList.add('open'); $('otherLabel').textContent = 'Close'; }
 function closeList() { listOpen = false; $('panobar').classList.remove('listopen'); $('otherlist').classList.remove('open'); $('btnOther').classList.remove('open'); $('otherLabel').textContent = 'Other Spaces'; }

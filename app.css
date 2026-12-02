@@ -46,7 +46,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
 
 /* ---- bars ---- */
-.bar { position: fixed; left: calc(var(--sl) + (100% - var(--sl) - var(--sr)) / 2); bottom: calc(18px + var(--safe-b)); transform: translateX(-50%);
+.bar { position: fixed; left: calc(var(--sl) + (100% - var(--sl) - var(--sr)) / 2); bottom: calc(18px + var(--safe-b) + var(--vvb, 0px)); transform: translateX(-50%);
   display: flex; gap: 8px; align-items: center; width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 24px); transition: opacity .3s; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px;
   background: var(--paper); color: var(--ink); font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none;
@@ -83,7 +83,7 @@ body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
 
 
 /* ---- 360 bar, as the Unity A3-1 bar: white pills, dark only when selected / pressed ---- */
-#panobar { position: fixed; left: calc(var(--sl) + (100% - var(--sl) - var(--sr)) / 2); bottom: calc(16px + var(--safe-b)); transform: translateX(-50%);
+#panobar { position: fixed; left: calc(var(--sl) + (100% - var(--sl) - var(--sr)) / 2); bottom: calc(16px + var(--safe-b) + var(--vvb, 0px)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 24px); transition: opacity .3s; z-index: 3; }
 #panobar .mid { display: flex; align-items: center; gap: 8px; }
 #panobar.single { width: min(720px, calc(100% - var(--sl) - var(--sr) - 24px)); justify-content: space-between; }
