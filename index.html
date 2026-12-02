@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>TPAC</title>
 <meta name="theme-color" content="#000000">
-<link rel="manifest" href="manifest.webmanifest?v=20261202151321">
-<link rel="apple-touch-icon" href="images/icon-180.png?v=20261202151321">
+<link rel="manifest" href="manifest.webmanifest?v=20261202154836">
+<link rel="apple-touch-icon" href="images/icon-180.png?v=20261202154836">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TPAC">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=20261202151321">
+<!-- 12/02 re-check: the font no longer blocks the first paint (a blocked or slow Google Fonts kept the screen blank) -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="app.css?v=20261202154836">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -37,7 +38,7 @@
       <svg class="ic" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span id="spacesLabel">Spaces</span>
     </button>
     <button id="btnMove" class="pill ghost hidden">Move Model</button>
-    <button id="btnAR" class="pill ghost"><img alt="" src="images/ar.svg?v=20261202151321">View in AR</button>
+    <button id="btnAR" class="pill ghost"><img alt="" src="images/ar.svg?v=20261202154836">View in AR</button>
   </div>
   <div id="spacelist" class="poplist"><div class="hdr">SPACES</div><div id="spacerows" class="poprows"></div></div>
 
@@ -81,14 +82,14 @@
       </ol>
       <div class="row">
         <button id="arCancel" class="pill ghost">Cancel</button>
-        <a id="arGo" class="pill dark" rel="ar" href="#"><img alt="" src="images/ar-white.svg?v=20261202151321">Start AR</a>
+        <a id="arGo" class="pill dark" rel="ar" href="#"><img alt="" src="images/ar-white.svg?v=20261202154836">Start AR</a>
       </div>
     </div>
   </div>
 </div>
 
 <div id="loading">
-  <img class="intrologo" src="images/intro-logo.png?v=20261202151321" alt="TPAC">
+  <img class="intrologo" src="images/intro-logo.png?v=20261202154836" alt="TPAC">
   <div id="start" class="hidden">
     <button id="btnStartAR" class="pill">Start</button>
     <button id="btn3D" class="textbtn">3D View</button>
@@ -102,7 +103,15 @@
     document.getElementById('loadtext').textContent = 'This page needs a newer browser. Please update iOS (16.4 or later) and open it again.';
   }
 </script>
-<script src="data.js?v=20261202151321"></script>
-<script type="module" src="app.js?v=20261202151321"></script>
+<script src="data.js?v=20261202154836"></script>
+<script>
+  // 12/02 re-check: if three.js (CDN) or the app could not load - offline, blocked network - the logo stayed forever
+  window.TPAC_FAIL = function () {
+    var el = document.getElementById('loadtext');
+    if (el && !window.TPAC_STARTED) el.textContent = 'Could not load TPAC. Check your connection and open the page again.';
+  };
+  setTimeout(function () { if (!window.TPAC_STARTED) window.TPAC_FAIL(); }, 30000);
+</script>
+<script type="module" src="app.js?v=20261202154836" onerror="TPAC_FAIL()"></script>
 </body>
 </html>

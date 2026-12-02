@@ -5,8 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202151321';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202154836';
 
+window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
 const V = '?v=' + encodeURIComponent((DATA.built || '').replace(/\D/g, ''));
@@ -14,6 +15,9 @@ const SCALE = 1 / 150;
 const UA = navigator.userAgent;
 const isIOS = /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/.test(UA);
+const isIPhone = /iPhone|iPod/.test(UA);
+// in-app browsers (KakaoTalk, Instagram, Facebook, LINE, NAVER...): no AR Quick Look, no Add to Home Screen (12/02)
+const inAppBrowser = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(inapp|DaumApps|Snapchat|Twitter|LinkedInApp/i.test(UA);
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const $ = (id) => document.getElementById(id);
 let VH = innerHeight;                          // the real screen height for layout (relayout() keeps it; 12/02)
@@ -33,6 +37,16 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.autoClear = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;   // as Unity on Quest (no post): the venue render look keeps its own roll-off
+// 12/02 re-check: iPhone drops the 3D view (WebGL context) under memory pressure - after time in the background, after AR
+// Quick Look, after many 360s - and often never gives it back: the screen stayed black or frozen. -> a note; a tap reloads.
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  try { clearTimeout(flashTimer); } catch { /* before the hints code ran */ }
+  const h = $('hint');
+  h.innerHTML = 'The 3D view was paused to save memory. <b>Tap here to reload</b>';
+  h.classList.remove('hidden'); h.onclick = () => location.reload();
+});
+canvas.addEventListener('webglcontextrestored', () => location.reload());   // a restored context lacks the built textures
 
 const BG = new THREE.Color(0xf2f2f0);
 const hub = new THREE.Scene();
@@ -266,11 +280,21 @@ function tapSelect(s) {
   if (inAR()) { if (s) openSpace(s); return; }
   if (s && s === focus) openSpace(s); else setFocus(s);
 }
-let down = null;
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+// 12/02 re-check: a pinch whose second finger lifted first, quickly, could count as a tap (and open a 360) -> a gesture
+// that ever had two fingers down is never a tap
+let down = null; const _ptrs = new Set();
+canvas.addEventListener('pointerdown', (e) => {
+  _ptrs.add(e.pointerId);
+  if (_ptrs.size > 1) { if (down) down.multi = true; return; }
+  down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, multi: false };
+});
+const _ptrEnd = (e) => { _ptrs.delete(e.pointerId); if (!_ptrs.size && down?.multi) down = null; };
+canvas.addEventListener('pointercancel', _ptrEnd);
+addEventListener('pointerup', (e) => { if (e.target !== canvas) _ptrEnd(e); });     // released over a button / outside
 canvas.addEventListener('pointerup', (e) => {
-  if (!down) return;
-  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t;
+  const d = down; _ptrEnd(e);
+  if (!d || d.multi || d.id !== e.pointerId) return;
+  const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y), dt = performance.now() - d.t;
   down = null;
   if (mode !== 'hub' || moved > 10 || dt > 450 || !tagsLive()) return;
   tapSelect(pickAt(e.clientX, e.clientY, 22));
@@ -402,7 +426,10 @@ function updateARLink() {
   } else a.classList.add('hidden');
 }
 updateARLink();
+const OPEN_IN = `open this page in <b>${isIOS ? 'Safari' : 'Chrome'}</b> (the ••• menu, then <b>Open in ${isIOS ? 'Safari' : 'Browser'}</b>)`;
 $('btnAR').addEventListener('click', () => {
+  // 12/02 re-check: in-app browsers (KakaoTalk, Instagram...) cannot open AR - the tap only showed the raw file
+  if (inAppBrowser) { flash(`AR needs the phone's own browser: ${OPEN_IN}`, 6000); return; }
   if (isIOS) $('arsheet').classList.remove('hidden');
   else if (isAndroid && $('btnAR').dataset.href) location.href = $('btnAR').dataset.href;
 });
@@ -437,10 +464,16 @@ function askMotion() {
 // and motion is on when allowed. Someone who said no (or turned it off) gets a note on the motion button; tapping the
 // note or the button asks again / turns motion on, and turns it off when it is on.
 const phoneUI = isIOS || isAndroid;
-let motionAsked = false, motionDenied = false, motionUserOff = false, tipTimer = 0, tipOnce = false;
+let motionAsked = false, motionDenied = false, motionUserOff = false, tipTimer = 0, tipOnce = false, gyroWait = 0;
 function setMotion(on) {
   look.gyro = on; look.gyroPending = on; $('btnGyro').classList.toggle('on', on);
   if (!$('motiontip').classList.contains('hidden')) showMotionTip();
+  // 12/02 re-check: allowed but no sensor readings (no gyroscope, in-app browsers) used to freeze the 360 -> give it
+  // 1.5 s, then motion goes off again and dragging works as before
+  clearTimeout(gyroWait);
+  if (on) gyroWait = setTimeout(() => {
+    if (look.gyro && look.gyroPending) { setMotion(false); motionUserOff = true; flash('Phone motion is not available here. Drag to look around.', 3500); }
+  }, 1500);
 }
 function motionOn() {                          // call from a tap
   return askMotion().then((r) => {
@@ -450,7 +483,7 @@ function motionOn() {                          // call from a tap
   });
 }
 function showMotionTip() {
-  if (mode !== 'pano' || !phoneUI) return;
+  if (mode !== 'pano' || !phoneUI || $('btnGyro').classList.contains('hidden')) return;   // (hidden: no place to point at yet)
   const tip = $('motiontip'), b = $('btnGyro').getBoundingClientRect();
   $('mtTitle').textContent = look.gyro ? 'Motion On' : 'Look Around by Moving Your Phone';
   $('mtSub').textContent = look.gyro ? 'Tap to Turn Off' : 'Tap to Turn On';
@@ -465,7 +498,9 @@ function toggleMotion() {
   hideMotionTip();
   if (look.gyro) { motionUserOff = true; setMotion(false); return; }
   motionOn().then((ok) => {
-    if (!ok && motionDenied) flash('Motion access is off for this page. Close the page and open it again to be asked again.', 4500);
+    if (!ok && motionDenied) flash(isStandalone
+      ? 'Motion access is off. Close the TPAC app (swipe it away) and open it again to be asked again.'
+      : 'Motion access is off for this page. Close the page and open it again to be asked again.', 4500);
   });
 }
 const yawOf = (q) => { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q); return Math.atan2(f.x, -f.z); };
@@ -481,6 +516,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 const endTouch = (e) => { touches.delete(e.pointerId); };
 canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointercancel', endTouch);
+addEventListener('pointerup', endTouch); addEventListener('pointercancel', endTouch);   // released off the canvas (12/02)
 function pinchLen() { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; }
 
 // ---------------- 360 viewer ----------------
@@ -570,9 +606,19 @@ async function loadView(v) {
   const fullP = Promise.all([loadTex(`pano/${v.key}_0.jpg${V}`), loadTex(`pano/${v.key}_1.jpg${V}`)]);
   fullP.catch(() => {});
   // 12/02 review: on a weak signal a stalled image kept the screen black with every button locked -> give up after 12 s
-  const tp = await Promise.race([loadTex(`pano/${v.key}_p.jpg${V}`), sleep(12000).then(() => { throw new Error('timeout'); })]);
+  const tpP = loadTex(`pano/${v.key}_p.jpg${V}`);
+  const late = sleep(12000).then(() => { throw new Error('timeout'); }); late.catch(() => {});   // (no stray error once loaded)
+  let tp;
+  try { tp = await Promise.race([tpP, late]); }
+  catch (e) { tpP.then((t) => t.dispose(), () => {}); throw e; }        // a preview that comes after giving up is freed
   const full = await Promise.race([fullP, sleep(900).then(() => null)]).catch(() => null);
   return { tp, full, fullP };
+}
+// a load that is no longer wanted (Replay / Back mid-load) gives its textures back
+function disposeLoad(r) {
+  if (!r) return;
+  r.tp?.dispose(); r.full?.forEach((t) => t.dispose());
+  if (!r.full) r.fullP.then((ab) => ab.forEach((t) => t.dispose())).catch(() => {});
 }
 function install(r, token) {
   setTextures(r.tp);
@@ -606,9 +652,11 @@ async function openSpace(s, i = 0) {
   document.body.classList.add('pano');
   $('hubbar').classList.add('hidden');
   // 2. dark: image + camera set
-  let r; try { r = await viewP; } catch { flash('Could not load this view'); }
-  if (token !== loadToken) return;
-  if (r) install(r, token);
+  let r; try { r = await viewP; } catch { flash('Could not load this view. Check your connection.'); }
+  if (token !== loadToken) { disposeLoad(r); return; }
+  // 12/02 re-check: a failed first load left a black 360 with its bar -> back to the model instead
+  if (!r) { busy = false; await backToModel(); return; }
+  install(r, token);
   applyView(s, i); buildPanoBar(); showBar(true);
   // 3. the view comes up
   await comeUp(0.4);
@@ -626,8 +674,12 @@ async function cutTo(s, i) {
   const viewP = loadView(s.views[i]);
   const from = U.dim.value;
   await ramp(0.1, (k) => { U.dim.value = from * (1 - k); });
+  // 12/02 re-check: the old view's two full-size halves (~130 MB on the GPU) stayed while the new ones loaded - on an
+  // iPhone, quick < > taps could get the app killed. Now dark, they go; the small preview stays as the fallback.
+  for (const k of ['t0', 't1']) { if (U[k].value) U[k].value.dispose(); U[k].value = null; }
+  if (U.tp.value) U.full.value = 0;
   let r; try { r = await viewP; } catch { flash('Could not load this view'); }
-  if (token !== loadToken) { busy = false; return; }
+  if (token !== loadToken) { busy = false; disposeLoad(r); return; }
   // 12/02 review: a view that failed to load used to take the bar's name over the old picture -> the old view comes back
   if (!r) { cur = prev; updateBarState(); await comeUp(0.3); busy = false; return; }
   install(r, token);
@@ -668,7 +720,8 @@ function step(dir) {
 }
 
 // ---- bar: [Other Spaces] [<] [views] [>] [Back to model]  (A3-1) ----
-function showBar(on) { if (!on) hideMotionTip(); $('panobar').classList.toggle('hidden', !on); $('btnGyro').classList.toggle('hidden', !on); if (on) fitBar(); }
+// (12/02 re-check: no motion button on a computer - it froze dragging there)
+function showBar(on) { if (!on) hideMotionTip(); $('panobar').classList.toggle('hidden', !on); $('btnGyro').classList.toggle('hidden', !on || !phoneUI); if (on) fitBar(); }
 let barSpace = null;                         // the space whose view buttons the bar shows
 function buildPanoBar() {
   const s = cur.s, box = $('views');
@@ -751,10 +804,14 @@ function relayout(withResize = true) {
   // page's viewport loses the status bar height at the bottom. -> VH = the real screen height there (Safari: the visible
   // area), --vvb = how far that bottom lies below the page's viewport bottom; full-screen layers and the bars use it.
   const vv = window.visualViewport, ch = document.documentElement.clientHeight;
-  if (isIOS && isStandalone && screen.width && screen.height) {
-    VH = innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-  } else VH = vv ? Math.round(vv.offsetTop + vv.height) : innerHeight;
-  if (Math.abs(VH - ch) <= 1 || VH < ch * 0.6) VH = ch;            // no gap, or a reading to distrust (keyboard etc.)
+  // 12/02 re-check: only where the bug lives - the iPhone home-screen app - and only for a gap the size of the status bar
+  // it loses (notch / island phones 44-62 px). iPad windows, older iPhones' double status bar, Safari's toolbars and
+  // Android keep the page's own height (no correction at all).
+  VH = ch;
+  if (isIOS && isIPhone && isStandalone && screen.width && screen.height) {
+    const full = innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    if (full - ch >= 40 && full - ch <= 64 && Math.abs((vv?.scale || 1) - 1) < 0.01) VH = full;
+  }
   document.documentElement.style.setProperty('--apph', VH + 'px');
   document.documentElement.style.setProperty('--vvb', (ch - VH) + 'px');
   updateSafe(); fitBar();
@@ -794,7 +851,7 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#moti
 function panoDrag(dx, dy) {
   if (touches.size > 1 || busy) return;
   const k = look.fov / VH;
-  if (look.gyro) look.gyroOff += dx * k * D2R;
+  if (look.gyro && orient.ok && !look.gyroPending) look.gyroOff += dx * k * D2R;   // (12/02: only while readings come)
   else { look.yaw -= dx * k; look.pitch = THREE.MathUtils.clamp(look.pitch + dy * k, -85, 85); look.vy = -dx * k * 60; }
 }
 let pf0 = 0, fov0 = 75, snapFov = false;
@@ -845,6 +902,7 @@ function flash(text, ms = 2600) {
 }
 function showInstallHint() {
   if (isStandalone || !(isIOS || isAndroid)) return;
+  if (inAppBrowser) { flash(`For AR and to keep TPAC as an app, ${OPEN_IN}`, 7000); return; }
   try { if (localStorage.getItem('tpacHint')) return; localStorage.setItem('tpacHint', '1'); } catch { /* private mode */ }
   if (isIOS && /CriOS/.test(UA)) flash('To keep TPAC as an app: tap <b>Share</b> in the address bar, then <b>Add to Home Screen</b>', 7000);
   else if (isIOS) flash('To keep TPAC as an app: tap <b>Share</b>, then <b>Add to Home Screen</b>', 7000);
@@ -869,7 +927,9 @@ $('btnReplay').addEventListener('click', async () => {
   $('hubbar').classList.remove('hidden');
   lidOpen = false; $('btnLid').textContent = 'Open Model'; updateARLink();
   setFocus(null);
-  look.gyro = false; $('btnGyro').classList.remove('on');
+  // 12/02 re-check: Replay from a 360 left the model's orbit control off (model frozen) and motion half reset
+  hubView = null; if (!inAR()) controls.enabled = true;
+  setMotion(false); clearTimeout(gyroWait); motionAsked = false; tipOnce = false; motionUserOff = false;   // motionDenied stays: iOS will not ask again
   if (xrSession) await xrSession.end().catch(() => {});
   frameStart();
   // then as at the first start: AR phones get Start / 3D View, the others see the logo a moment and the model
@@ -902,7 +962,7 @@ function resize() {
   lastAspect = a;
   if (spacesOpen) placeSpaces();
 }
-addEventListener('resize', resize); resize();
+resize();                                      // later resizes: relayout() (one pass, with the right height; 12/02)
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop((time, frame) => {

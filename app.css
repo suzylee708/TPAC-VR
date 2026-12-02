@@ -39,7 +39,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .tag.off { opacity: .0; }
 
 /* ---- centre reticle ---- */
-#reticle { position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none;
+#reticle { position: fixed; left: 50%; top: calc(var(--apph, 100vh) / 2);   /* the canvas centre (12/02 re-check) */ width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none;
   border-radius: 50%; border: 1.5px solid rgba(18, 19, 20, .55); transition: transform .18s ease, border-color .18s, opacity .25s; }
 #reticle i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(18, 19, 20, .7); }
 #reticle.on { transform: scale(.7); border-color: var(--ink); }
@@ -103,7 +103,7 @@ body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
 #views button.on, #views button.on:active { background: var(--ink); color: #fff; }
 
 /* Other Spaces: small white popup straight above the button, left edges aligned; it rises and fades in */
-.poplist { position: fixed; width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 24px); max-height: 60vh; overflow-y: auto; padding: 10px;
+.poplist { position: fixed; width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 24px); max-height: calc(var(--apph, 100vh) * .6); overflow-y: auto; padding: 10px;
   border-radius: 20px; background: var(--paper); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); z-index: 4;
   opacity: 0; transform: translateY(24px); pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
 .poplist.open { opacity: 1; transform: none; pointer-events: auto; }
@@ -144,7 +144,7 @@ body.closed #tags .pill { pointer-events: none; }
 body.ar #reticle { display: block; border-color: rgba(255, 255, 255, .9); }
 body.ar #reticle i { background: #fff; }
 body.ar, body.ar #gl { background: transparent; }
-#placehint { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 999px;
+#placehint { position: fixed; left: 50%; top: calc(var(--apph, 100vh) * .42); transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 999px;
   background: rgba(255, 255, 255, .9); font-size: 14px; font-weight: 500; white-space: nowrap; box-shadow: 0 2px 12px rgba(0, 0, 0, .15); }
 
 /* hub bar: wraps onto two centred rows when it does not fit */
