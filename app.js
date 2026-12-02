@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202185039';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202185537';
 
 window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
@@ -807,25 +807,11 @@ function relayout(withResize = true) {
   if (scrollX || scrollY) window.scrollTo(0, 0);
   // 12/02 user: every height correction (screen height, tallest seen, safe-area top) misfired on the iPhone and the
   // layout was right before them -> removed; the page keeps its own height, as before (backup app_before_heightrevert.js)
-  // 12/02 user's iPhone screenshots (launch logo + hub): the page is drawn from the very top (black under the status bar)
-  // but ends one status bar height short of the screen bottom; the light strip below is outside the page. In the normal
-  // shot the page reaches the bottom. -> only in that state (iPhone home-screen app, page under the status bar, short by
-  // that status bar height) the full-screen layers are stretched to the screen bottom (--apph / --vvb). The earlier try
-  // left the buttons with no margin: there iOS also reports no home-bar inset -> the usual 34 px is put back.
-  const root = document.documentElement, ch = root.clientHeight;
-  VH = ch;
-  let fix = false;
-  if (isIOS && isIPhone && isStandalone && Math.abs((window.visualViewport?.scale || 1) - 1) < 0.01) {
-    const cs = getComputedStyle(_probe), st = parseFloat(cs.paddingTop) || 0, sb = parseFloat(cs.paddingBottom) || 0;
-    const full = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    if (st >= 20 && Math.abs((full - ch) - st) <= 12) {
-      fix = true; VH = full;
-      root.style.setProperty('--apph', full + 'px');
-      root.style.setProperty('--vvb', (ch - full) + 'px');
-      if (sb < 1) root.style.setProperty('--safe-b', '34px'); else root.style.removeProperty('--safe-b');
-    }
-  }
-  if (!fix) { root.style.removeProperty('--apph'); root.style.removeProperty('--vvb'); root.style.removeProperty('--safe-b'); }
+  // 12/02: the full-screen height tries put the buttons off the bottom on the iPhone -> none (backup app_before_revert2.js)
+  VH = innerHeight;
+  document.documentElement.style.removeProperty("--apph");
+  document.documentElement.style.removeProperty("--vvb");
+  document.documentElement.style.removeProperty("--safe-b");
   updateSafe(); fitBar();
   if (withResize) { resize(); if (!$('motiontip').classList.contains('hidden')) showMotionTip(); if (spacesOpen) placeSpaces(); }
 }
