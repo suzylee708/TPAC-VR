@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202181444';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202183025';
 
 window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
@@ -833,8 +833,11 @@ function relayout(withResize = true) {
     const st = parseFloat(getComputedStyle(_probe).paddingTop) || 0;
     const portrait = innerHeight >= innerWidth;
     const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    const gap = full - ch;
-    if (st >= 20 && gap >= 20 && Math.abs(gap - st) <= 8) VH = full;
+    // 12/02 user: VH = full pushed the bars off the bottom again -> when all is well the page is (screen - status bar)
+    // tall even with safe-area top > 0. The bug loses that status bar height a second time: page = screen - 2 x status bar.
+    // -> correct only that case, up to (screen - status bar).
+    const good = full - st;
+    if (st >= 20 && Math.abs((good - ch) - st) <= 10) VH = good;
   }
   DIAG.textContent = `v ${ch} ih ${innerHeight} vv ${Math.round(vv?.height || 0)}/${Math.round(vv?.offsetTop || 0)} scr ${screen.width}x${screen.height} st ${getComputedStyle(_probe).paddingTop} sb ${getComputedStyle(_probe).paddingBottom} VH ${VH} sa ${isStandalone ? 1 : 0}`;
   document.documentElement.style.setProperty('--apph', VH + 'px');
