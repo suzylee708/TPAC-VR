@@ -107,8 +107,8 @@ body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
   border-radius: 20px; background: var(--paper); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); z-index: 4;
   opacity: 0; transform: translateY(24px); pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
 .poplist.open { opacity: 1; transform: none; pointer-events: auto; }
-.poplist .hdr { padding: 6px 12px 8px; font-size: 11px; font-weight: 600; letter-spacing: .08em; color: #5a5e64; }
-.poprows button { display: flex; align-items: center; justify-content: space-between; gap: 22px; width: 100%; min-height: 42px; padding: 0 10px 0 12px;
+.poplist .hdr { padding: 6px 6px 8px;   /* 12/02 user: side margins = the top margin (16 px to the text) */ font-size: 11px; font-weight: 600; letter-spacing: .08em; color: #5a5e64; }
+.poprows button { display: flex; align-items: center; justify-content: space-between; gap: 22px; width: 100%; min-height: 42px; padding: 0 6px;
   border-radius: 12px; font-size: 15.5px; font-weight: 600; text-align: left; color: var(--ink); }
 .poprows button:active { background: var(--ink); color: #fff; }
 .poprows button:disabled { opacity: .35; }
