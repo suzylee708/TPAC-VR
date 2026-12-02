@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202120442';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202120631';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -596,9 +596,10 @@ function step(dir) {
 
 // ---- bar: [Other Spaces] [<] [views] [>] [Back to model]  (A3-1) ----
 function showBar(on) { $('panobar').classList.toggle('hidden', !on); $('btnGyro').classList.toggle('hidden', !on); if (on) fitBar(); }
+let barSpace = null;                         // the space whose view buttons the bar shows
 function buildPanoBar() {
   const s = cur.s, box = $('views');
-  box.innerHTML = '';
+  box.innerHTML = ''; barSpace = s;
   // 12/01 (as Unity TPAC_PanoramaUI 11/30): a single-view space shows its own name in the middle, marked as the current
   // one, so the bar keeps the same shape everywhere and says where you are
   const nameOnly = s.views.length === 1;
@@ -625,6 +626,9 @@ function buildPanoBar() {
 }
 function updateBarState() {
   const views = $('views');
+  // 12/02 user: on [>] into the next space its first view lit up on the old space's buttons for a moment -> the
+  // highlight moves only within the space the bar shows; the new space's bar comes with its own
+  if (cur.s !== barSpace) return;
   [...views.children].forEach((b, i) => b.classList.toggle('on', i === cur.i));
   // a narrow phone may not show every view name: keep the current one in sight
   const on = views.children[cur.i];
