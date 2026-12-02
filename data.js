@@ -1,5 +1,5 @@
 ﻿window.TPAC = {
-    "built":  "2026-12-02 10:51",
+    "built":  "2026-12-02 11:32",
     "spaces":  [
                    {
                        "id":  "EXTERIOR",
@@ -17,9 +17,9 @@
                                      {
                                          "name":  "Main Entrance",
                                          "key":  "exterior_entrance",
-                                         "yaw":  91.2,
-                                         "pitch":  15.3,
-                                         "fov":  90
+                                         "yaw":  87.82,
+                                         "pitch":  10.8,
+                                         "fov":  80
                                      },
                                      {
                                          "name":  "Lower Plaza",
@@ -31,16 +31,16 @@
                                      {
                                          "name":  "Upper Entrance",
                                          "key":  "exterior_upper_entrance",
-                                         "yaw":  86.4,
-                                         "pitch":  7.76,
+                                         "yaw":  27.71,
+                                         "pitch":  5.14,
                                          "fov":  75
                                      },
                                      {
                                          "name":  "Upper Plaza",
                                          "key":  "exterior_upper_plaza",
-                                         "yaw":  83.47,
-                                         "pitch":  -1.5,
-                                         "fov":  75
+                                         "yaw":  129.6,
+                                         "pitch":  1.28,
+                                         "fov":  80
                                      }
                                  ]
                    },
