@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202154836';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202161718';
 
 window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
@@ -21,6 +21,7 @@ const inAppBrowser = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(inapp|D
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const $ = (id) => document.getElementById(id);
 let VH = innerHeight;                          // the real screen height for layout (relayout() keeps it; 12/02)
+const seenH = new Map();                       // screen width -> tallest page height seen at that width
 // the browser bars follow the logo screen: black while it shows, the page colour after (user 11/30: white bands)
 {
   const meta = document.querySelector('meta[name="theme-color"]'), L = document.getElementById('loading');
@@ -758,9 +759,15 @@ function updateBarState() {
   [...views.children].forEach((b, i) => b.classList.toggle('on', i === cur.i));
   // a narrow phone may not show every view name: keep the current one in sight
   const on = views.children[cur.i];
-  if (on && views.scrollWidth > views.clientWidth + 1) views.scrollTo({ left: on.offsetLeft - (views.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+  // 12/02 user: the selected name must always show whole -> centred where possible, never under the 14 px edge fades
+  if (on && views.scrollWidth > views.clientWidth + 1) {
+    const max = views.scrollWidth - views.clientWidth;
+    const left = Math.max(0, Math.min(max, on.offsetLeft - (views.clientWidth - on.offsetWidth) / 2));
+    views.scrollTo({ left, behavior: fitting ? 'auto' : 'smooth' });
+  }
 }
 // one row when everything fits the screen, otherwise two rows ([<] views [>] on top); smaller view pills if still too wide
+let fitting = false;
 function fitBar() {
   const bar = $('panobar'), views = $('views');
   if (bar.classList.contains('hidden')) return;
@@ -771,7 +778,7 @@ function fitBar() {
   if (need > room) bar.classList.add('stack');
   if (views.scrollWidth > views.clientWidth + 1) bar.classList.add('tight');
   views.classList.toggle('scroll', views.scrollWidth > views.clientWidth + 1);
-  updateBarState();
+  fitting = true; updateBarState(); fitting = false;      // a new layout jumps straight to the selected view
   if (listOpen) placeList();
 }
 // 12/01 user: in landscape the camera covered the left of the bar while the right kept an empty margin. iOS reports the
@@ -804,13 +811,15 @@ function relayout(withResize = true) {
   // page's viewport loses the status bar height at the bottom. -> VH = the real screen height there (Safari: the visible
   // area), --vvb = how far that bottom lies below the page's viewport bottom; full-screen layers and the bars use it.
   const vv = window.visualViewport, ch = document.documentElement.clientHeight;
-  // 12/02 re-check: only where the bug lives - the iPhone home-screen app - and only for a gap the size of the status bar
-  // it loses (notch / island phones 44-62 px). iPad windows, older iPhones' double status bar, Safari's toolbars and
-  // Android keep the page's own height (no correction at all).
+  // 12/02 (iPhone check): screen.height is NOT the page height even when all is well (it was ~60 px more, so the bars went
+  // off the bottom and the logo sat low). -> the page measures itself: the tallest height seen for this screen width is
+  // the real one; when it later comes back 20-80 px shorter (the lost status bar), that tallest height is used.
+  // iPhone home-screen app only; everything else keeps the page's own height.
   VH = ch;
-  if (isIOS && isIPhone && isStandalone && screen.width && screen.height) {
-    const full = innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-    if (full - ch >= 40 && full - ch <= 64 && Math.abs((vv?.scale || 1) - 1) < 0.01) VH = full;
+  if (isIOS && isIPhone && isStandalone && Math.abs((vv?.scale || 1) - 1) < 0.01) {
+    const key = innerWidth, best = Math.max(seenH.get(key) || 0, ch);
+    seenH.set(key, best);
+    if (best - ch >= 20 && best - ch <= 80) VH = best;
   }
   document.documentElement.style.setProperty('--apph', VH + 'px');
   document.documentElement.style.setProperty('--vvb', (ch - VH) + 'px');

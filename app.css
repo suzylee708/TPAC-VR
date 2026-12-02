@@ -97,7 +97,9 @@ body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
 #btnOther.open .close { display: block; }
 .arrow { width: 44px; height: 44px; border-radius: 50%; background: var(--paper); color: var(--ink); display: grid; place-items: center;
   box-shadow: 0 2px 12px rgba(0, 0, 0, .14); flex: none; }
-#views { height: 44px; padding: 4px; gap: 4px; }
+#views { position: relative; height: 44px; padding: 4px; gap: 4px; }   /* relative: offsetLeft of a view is measured in here */
+/* 12/02 user: when the views scroll, the selected one was cut by the edge fade -> room inside the fade at both ends */
+#views.scroll { padding-left: 16px; padding-right: 16px; scroll-padding: 0 16px; }
 #views button { height: 36px; padding: 0 16px; color: var(--ink); font-weight: 600; font-size: 14.5px; }
 #views button:active { background: #d9d6d0; }
 #views button.on, #views button.on:active { background: var(--ink); color: #fff; }
