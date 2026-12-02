@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202161718';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202181444';
 
 window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
@@ -21,7 +21,6 @@ const inAppBrowser = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(inapp|D
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const $ = (id) => document.getElementById(id);
 let VH = innerHeight;                          // the real screen height for layout (relayout() keeps it; 12/02)
-const seenH = new Map();                       // screen width -> tallest page height seen at that width
 // the browser bars follow the logo screen: black while it shows, the page colour after (user 11/30: white bands)
 {
   const meta = document.querySelector('meta[name="theme-color"]'), L = document.getElementById('loading');
@@ -785,8 +784,18 @@ function fitBar() {
 // same inset on both sides; only the side the camera is on needs it (screen angle 90 = camera left, 270 = camera right).
 const SAFE = { l: 0, r: 0 };
 const _probe = document.createElement('div');
-_probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)';
+_probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
 document.body.appendChild(_probe);
+// size readout for a phone check: five quick taps in the top-left corner show / hide it
+const DIAG = document.createElement('div');
+DIAG.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;z-index:99;display:none;font:11px/1.4 monospace;color:#fff;background:rgba(0,0,0,.75);padding:6px 8px;border-radius:6px;pointer-events:none';
+document.body.appendChild(DIAG);
+let _dT = [];
+addEventListener('pointerdown', (e) => {
+  if (e.clientX > 70 || e.clientY > 90) { _dT = []; return; }
+  const now = performance.now(); _dT = _dT.filter(t => now - t < 1500); _dT.push(now);
+  if (_dT.length >= 5) { _dT = []; DIAG.style.display = DIAG.style.display === 'none' ? 'block' : 'none'; }
+}, true);
 function updateSafe() {
   const cs = getComputedStyle(_probe), il = parseFloat(cs.paddingLeft) || 0, ir = parseFloat(cs.paddingRight) || 0;
   const ang = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
@@ -815,12 +824,19 @@ function relayout(withResize = true) {
   // off the bottom and the logo sat low). -> the page measures itself: the tallest height seen for this screen width is
   // the real one; when it later comes back 20-80 px shorter (the lost status bar), that tallest height is used.
   // iPhone home-screen app only; everything else keeps the page's own height.
+  // 12/02 user: still raised, even on the logo screen at launch (nothing taller seen yet) -> the tallest-seen rule could
+  // not catch it. Now: the page is drawn under the see-through status bar (safe-area top > 0), so its height must reach
+  // the bottom of the screen; when it is short by just that status bar height, the bottom was lost -> use the screen height.
+  // (When the page starts below the status bar, safe-area top is 0 and nothing changes: that was the earlier misfire.)
   VH = ch;
   if (isIOS && isIPhone && isStandalone && Math.abs((vv?.scale || 1) - 1) < 0.01) {
-    const key = innerWidth, best = Math.max(seenH.get(key) || 0, ch);
-    seenH.set(key, best);
-    if (best - ch >= 20 && best - ch <= 80) VH = best;
+    const st = parseFloat(getComputedStyle(_probe).paddingTop) || 0;
+    const portrait = innerHeight >= innerWidth;
+    const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    const gap = full - ch;
+    if (st >= 20 && gap >= 20 && Math.abs(gap - st) <= 8) VH = full;
   }
+  DIAG.textContent = `v ${ch} ih ${innerHeight} vv ${Math.round(vv?.height || 0)}/${Math.round(vv?.offsetTop || 0)} scr ${screen.width}x${screen.height} st ${getComputedStyle(_probe).paddingTop} sb ${getComputedStyle(_probe).paddingBottom} VH ${VH} sa ${isStandalone ? 1 : 0}`;
   document.documentElement.style.setProperty('--apph', VH + 'px');
   document.documentElement.style.setProperty('--vvb', (ch - VH) + 'px');
   updateSafe(); fitBar();

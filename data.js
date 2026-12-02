@@ -1,5 +1,5 @@
 ﻿window.TPAC = {
-    "built":  "2026-12-02 16:17:14",
+    "built":  "2026-12-02 18:14:43",
     "spaces":  [
                    {
                        "id":  "EXTERIOR",
@@ -31,7 +31,7 @@
                                      {
                                          "name":  "Upper Entrance",
                                          "key":  "exterior_upper_entrance",
-                                         "yaw":  27.71,
+                                         "yaw":  78.53,
                                          "pitch":  5.14,
                                          "fov":  75
                                      },
