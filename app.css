@@ -12,7 +12,7 @@
   --sr: env(safe-area-inset-right, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+html, body { margin: 0; height: var(--apph, 100%); overflow: hidden; background: var(--bg); color: var(--ink);
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none;
   overscroll-behavior: none; touch-action: none; }
 /* while the black logo screen shows, the page itself is black too: Safari paints the page colour under its status bar and

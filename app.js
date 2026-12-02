@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202113209';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202120442';
 
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
@@ -664,8 +664,17 @@ function updateSafe() {
   document.documentElement.style.setProperty('--sr', SAFE.r + 'px');
 }
 updateSafe();
-addEventListener('orientationchange', () => setTimeout(() => { updateSafe(); fitBar(); }, 250));
-addEventListener('resize', () => requestAnimationFrame(() => { updateSafe(); fitBar(); if (spacesOpen) placeSpaces(); }));
+// 12/02 user (iPhone): after landscape and back to portrait the hub buttons sat higher than at the start - Safari kept
+// the landscape scroll / height -> on every turn the page goes back to the top and takes the window's real height
+function relayout() {
+  if (scrollX || scrollY) window.scrollTo(0, 0);
+  document.documentElement.style.setProperty('--apph', innerHeight + 'px');
+  updateSafe(); fitBar();
+}
+relayout();
+addEventListener('orientationchange', () => { for (const t of [60, 300, 700, 1200]) setTimeout(relayout, t); });
+window.visualViewport?.addEventListener('resize', () => requestAnimationFrame(relayout));
+addEventListener('resize', () => requestAnimationFrame(() => { relayout(); if (spacesOpen) placeSpaces(); }));
 let listOpen = false;
 function placeList() {
   // left edge on the Other Spaces button, bottom just above the whole bar (on a tall phone the bar has two rows)
