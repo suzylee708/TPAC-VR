@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202183025';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202184303';
 
 window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
@@ -786,16 +786,6 @@ const SAFE = { l: 0, r: 0 };
 const _probe = document.createElement('div');
 _probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
 document.body.appendChild(_probe);
-// size readout for a phone check: five quick taps in the top-left corner show / hide it
-const DIAG = document.createElement('div');
-DIAG.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;z-index:99;display:none;font:11px/1.4 monospace;color:#fff;background:rgba(0,0,0,.75);padding:6px 8px;border-radius:6px;pointer-events:none';
-document.body.appendChild(DIAG);
-let _dT = [];
-addEventListener('pointerdown', (e) => {
-  if (e.clientX > 70 || e.clientY > 90) { _dT = []; return; }
-  const now = performance.now(); _dT = _dT.filter(t => now - t < 1500); _dT.push(now);
-  if (_dT.length >= 5) { _dT = []; DIAG.style.display = DIAG.style.display === 'none' ? 'block' : 'none'; }
-}, true);
 function updateSafe() {
   const cs = getComputedStyle(_probe), il = parseFloat(cs.paddingLeft) || 0, ir = parseFloat(cs.paddingRight) || 0;
   const ang = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
@@ -815,33 +805,11 @@ updateSafe();
 function relayout(withResize = true) {
   // 12/02 review: the 3D view could stay stretched when iOS reported the new size late -> resize() on every pass
   if (scrollX || scrollY) window.scrollTo(0, 0);
-  // 12/02 user (iPhone, portrait): now and then the whole screen sat ~50-60 px too high (buttons up, an empty band under
-  // the AR card). That is the iOS home-screen app bug with a see-through status bar: after a turn or an app switch the
-  // page's viewport loses the status bar height at the bottom. -> VH = the real screen height there (Safari: the visible
-  // area), --vvb = how far that bottom lies below the page's viewport bottom; full-screen layers and the bars use it.
-  const vv = window.visualViewport, ch = document.documentElement.clientHeight;
-  // 12/02 (iPhone check): screen.height is NOT the page height even when all is well (it was ~60 px more, so the bars went
-  // off the bottom and the logo sat low). -> the page measures itself: the tallest height seen for this screen width is
-  // the real one; when it later comes back 20-80 px shorter (the lost status bar), that tallest height is used.
-  // iPhone home-screen app only; everything else keeps the page's own height.
-  // 12/02 user: still raised, even on the logo screen at launch (nothing taller seen yet) -> the tallest-seen rule could
-  // not catch it. Now: the page is drawn under the see-through status bar (safe-area top > 0), so its height must reach
-  // the bottom of the screen; when it is short by just that status bar height, the bottom was lost -> use the screen height.
-  // (When the page starts below the status bar, safe-area top is 0 and nothing changes: that was the earlier misfire.)
-  VH = ch;
-  if (isIOS && isIPhone && isStandalone && Math.abs((vv?.scale || 1) - 1) < 0.01) {
-    const st = parseFloat(getComputedStyle(_probe).paddingTop) || 0;
-    const portrait = innerHeight >= innerWidth;
-    const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    // 12/02 user: VH = full pushed the bars off the bottom again -> when all is well the page is (screen - status bar)
-    // tall even with safe-area top > 0. The bug loses that status bar height a second time: page = screen - 2 x status bar.
-    // -> correct only that case, up to (screen - status bar).
-    const good = full - st;
-    if (st >= 20 && Math.abs((good - ch) - st) <= 10) VH = good;
-  }
-  DIAG.textContent = `v ${ch} ih ${innerHeight} vv ${Math.round(vv?.height || 0)}/${Math.round(vv?.offsetTop || 0)} scr ${screen.width}x${screen.height} st ${getComputedStyle(_probe).paddingTop} sb ${getComputedStyle(_probe).paddingBottom} VH ${VH} sa ${isStandalone ? 1 : 0}`;
-  document.documentElement.style.setProperty('--apph', VH + 'px');
-  document.documentElement.style.setProperty('--vvb', (ch - VH) + 'px');
+  // 12/02 user: every height correction (screen height, tallest seen, safe-area top) misfired on the iPhone and the
+  // layout was right before them -> removed; the page keeps its own height, as before (backup app_before_heightrevert.js)
+  VH = innerHeight;
+  document.documentElement.style.removeProperty("--apph");
+  document.documentElement.style.removeProperty("--vvb");
   updateSafe(); fitBar();
   if (withResize) { resize(); if (!$('motiontip').classList.contains('hidden')) showMotionTip(); if (spacesOpen) placeSpaces(); }
 }
