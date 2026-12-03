@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202194331';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202194754';
 
 window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
@@ -800,21 +800,6 @@ function updateSafe() {
   document.documentElement.style.setProperty('--sr', SAFE.r + 'px');
 }
 updateSafe();
-// TEMP 12/02 (one iPhone check, remove after): on the logo screen only, the sizes iOS gives + a red line where the screen
-// bottom should be (screen height) and a cyan line at the page's own bottom -> one screenshot shows which one is real
-const _dg = document.createElement('div'), _dr = document.createElement('div'), _dc = document.createElement('div');
-_dg.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:99;font:12px/1.5 monospace;color:#0f0;pointer-events:none;white-space:pre-wrap';
-_dr.style.cssText = 'position:fixed;left:0;right:0;height:4px;background:#f00;z-index:99;pointer-events:none';
-_dc.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:4px;background:#0ff;z-index:99;pointer-events:none';
-document.body.append(_dg, _dr, _dc);
-function diagShow() {
-  if ($('loading').classList.contains('done')) { _dg.remove(); _dr.remove(); _dc.remove(); return; }
-  const cs = getComputedStyle(_probe), full = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-  _dr.style.top = (full - 40) + 'px';
-  _dg.textContent = `screen ${screen.width} x ${screen.height}\ninner ${innerWidth} x ${innerHeight}\nclient ${document.documentElement.clientHeight}\nvisual ${Math.round(visualViewport?.height || 0)} top ${Math.round(visualViewport?.offsetTop || 0)}\nsafe top ${cs.paddingTop} bottom ${cs.paddingBottom}\nstandalone ${isStandalone ? 'yes' : 'no'}  v ${document.querySelector('script[src*="app.js"]')?.src.split('v=')[1] || ''}`;
-  setTimeout(diagShow, 500);
-}
-diagShow();
 // 12/02 user (iPhone): after landscape and back to portrait the hub buttons sat higher than at the start - Safari kept
 // the landscape scroll / height -> on every turn the page goes back to the top and takes the window's real height
 function relayout(withResize = true) {
