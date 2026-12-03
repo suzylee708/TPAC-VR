@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202193943';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202194331';
 
 window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
@@ -835,7 +835,10 @@ function relayout(withResize = true) {
   if (isIOS && isIPhone && isStandalone && Math.abs((window.visualViewport?.scale || 1) - 1) < 0.01) {
     const cs = getComputedStyle(_probe), st = parseFloat(cs.paddingTop) || 0, sb = parseFloat(cs.paddingBottom) || 0;
     const full = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    if (st >= 20 && Math.abs((full - ch) - st) <= 12) {
+    // 12/02 user video: flicker up / down - switching the page height on and off made iOS report the other height each
+    // time -> in portrait the page always takes the full screen height (from short-by-status-bar up to full), so the
+    // setting never toggles; when iOS gives the full height, --vvb is 0 and nothing moves.
+    if (st >= 20 && ch <= full && full - ch <= st + 12) {
       fix = true; VH = full;
       root.style.setProperty('--apph', full + 'px');
       root.style.setProperty('--vvb', (ch - full) + 'px');
