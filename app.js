@@ -5,8 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261201172744';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202194331';
 
+window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
 // build stamp on every file address, so a phone never keeps an old model or image after an update
 const V = '?v=' + encodeURIComponent((DATA.built || '').replace(/\D/g, ''));
@@ -14,8 +15,12 @@ const SCALE = 1 / 150;
 const UA = navigator.userAgent;
 const isIOS = /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/.test(UA);
+const isIPhone = /iPhone|iPod/.test(UA);
+// in-app browsers (KakaoTalk, Instagram, Facebook, LINE, NAVER...): no AR Quick Look, no Add to Home Screen (12/02)
+const inAppBrowser = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(inapp|DaumApps|Snapchat|Twitter|LinkedInApp/i.test(UA);
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const $ = (id) => document.getElementById(id);
+let VH = innerHeight;                          // the real screen height for layout (relayout() keeps it; 12/02)
 // the browser bars follow the logo screen: black while it shows, the page colour after (user 11/30: white bands)
 {
   const meta = document.querySelector('meta[name="theme-color"]'), L = document.getElementById('loading');
@@ -32,6 +37,16 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.autoClear = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;   // as Unity on Quest (no post): the venue render look keeps its own roll-off
+// 12/02 re-check: iPhone drops the 3D view (WebGL context) under memory pressure - after time in the background, after AR
+// Quick Look, after many 360s - and often never gives it back: the screen stayed black or frozen. -> a note; a tap reloads.
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  try { clearTimeout(flashTimer); } catch { /* before the hints code ran */ }
+  const h = $('hint');
+  h.innerHTML = 'The 3D view was paused to save memory. <b>Tap here to reload</b>';
+  h.classList.remove('hidden'); h.onclick = () => location.reload();
+});
+canvas.addEventListener('webglcontextrestored', () => location.reload());   // a restored context lacks the built textures
 
 const BG = new THREE.Color(0xf2f2f0);
 const hub = new THREE.Scene();
@@ -201,10 +216,12 @@ const _v = new THREE.Vector3();
 const viewCam = () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
 function project(p, obj) {
   _v.copy(p).applyMatrix4(obj.matrixWorld).project(viewCam());
-  return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * innerHeight, behind: _v.z > 1 };
+  return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * VH, behind: _v.z > 1 };
 }
+const _camW = new THREE.Vector3();
 function updateTags() {
   const order = [];
+  viewCam().getWorldPosition(_camW);
   for (const t of tags) {
     const a = project(t.dot, turntable), b = project(t.top, turntable);
     t.vis = !a.behind && !b.behind;
@@ -215,8 +232,9 @@ function updateTags() {
     t.el.style.transform = `translate(${a.x}px, ${a.y}px)`;
     t.stemEl.style.height = len + 'px'; t.stemEl.style.top = -len + 'px';
     t.pill.style.left = (b.x - a.x) + 'px'; t.pill.style.top = (b.y - a.y) + 'px';
-    t.w = t.pill.offsetWidth; t.h = t.pill.offsetHeight;
-    order.push([t, viewCam().getWorldPosition(new THREE.Vector3()).distanceTo(_v.copy(t.top).applyMatrix4(turntable.matrixWorld))]);
+    // 12/02 review: the pill size is read only when its look changes (reading it every frame forced a layout per tag)
+    if (t._mk !== t.pill.className + t.pill.textContent) { t._mk = t.pill.className + t.pill.textContent; t.w = t.pill.offsetWidth; t.h = t.pill.offsetHeight; }
+    order.push([t, _camW.distanceTo(_v.copy(t.top).applyMatrix4(turntable.matrixWorld))]);
   }
   order.sort((p, q) => q[1] - p[1]).forEach(([t], i) => { t.el.style.zIndex = i + 1; });
 }
@@ -239,7 +257,7 @@ function pickAt(x, y, slack) {
   }
   if (best) return best;
   const vc = viewCam();
-  ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), vc.isArrayCamera && vc.cameras.length ? vc.cameras[0] : vc);
+  ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / VH) * 2 + 1), vc.isArrayCamera && vc.cameras.length ? vc.cameras[0] : vc);
   const meshes = [];
   for (const [name, g] of Object.entries(groups)) if (g.node.visible) meshes.push(...g.meshes);
   const hit = ray.intersectObjects(meshes, false)[0];
@@ -262,11 +280,21 @@ function tapSelect(s) {
   if (inAR()) { if (s) openSpace(s); return; }
   if (s && s === focus) openSpace(s); else setFocus(s);
 }
-let down = null;
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+// 12/02 re-check: a pinch whose second finger lifted first, quickly, could count as a tap (and open a 360) -> a gesture
+// that ever had two fingers down is never a tap
+let down = null; const _ptrs = new Set();
+canvas.addEventListener('pointerdown', (e) => {
+  _ptrs.add(e.pointerId);
+  if (_ptrs.size > 1) { if (down) down.multi = true; return; }
+  down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, multi: false };
+});
+const _ptrEnd = (e) => { _ptrs.delete(e.pointerId); if (!_ptrs.size && down?.multi) down = null; };
+canvas.addEventListener('pointercancel', _ptrEnd);
+addEventListener('pointerup', (e) => { if (e.target !== canvas) _ptrEnd(e); });     // released over a button / outside
 canvas.addEventListener('pointerup', (e) => {
-  if (!down) return;
-  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t;
+  const d = down; _ptrEnd(e);
+  if (!d || d.multi || d.id !== e.pointerId) return;
+  const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y), dt = performance.now() - d.t;
   down = null;
   if (mode !== 'hub' || moved > 10 || dt > 450 || !tagsLive()) return;
   tapSelect(pickAt(e.clientX, e.clientY, 22));
@@ -307,7 +335,7 @@ buildSpaces();
 function placeSpaces() {
   const r = $('btnSpaces').getBoundingClientRect(), bar = $('hubbar').getBoundingClientRect(), L = $('spacelist');
   L.style.left = Math.max(12 + SAFE.l, Math.min(r.left, innerWidth - L.offsetWidth - 12 - SAFE.r)) + 'px';
-  L.style.bottom = (innerHeight - bar.top + 14) + 'px';
+  L.style.bottom = (document.documentElement.clientHeight - bar.top + 14) + 'px';   // layout-viewport frame, as the bar
 }
 function openSpaces() { spacesOpen = true; placeSpaces(); $('spacelist').classList.add('open'); $('btnSpaces').classList.add('open'); $('spacesLabel').textContent = 'Close'; }
 function closeSpaces() { spacesOpen = false; $('spacelist').classList.remove('open'); $('btnSpaces').classList.remove('open'); $('spacesLabel').textContent = 'Spaces'; }
@@ -327,10 +355,17 @@ async function startAR() {
     xrSession = await navigator.xr.requestSession('immersive-ar', {
       requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'local-floor'], domOverlay: { root: $('ui') } });
   } catch (err) { xrSession = null; flash('AR could not start on this phone'); $('loading').classList.add('done'); return; }
-  renderer.xr.enabled = true;
-  renderer.xr.setReferenceSpaceType('local');
-  await renderer.xr.setSession(xrSession);
-  hitSource = await xrSession.requestHitTestSource({ space: await xrSession.requestReferenceSpace('viewer') });
+  // 12/02 review: a failure half-way used to leave the session set and the logo screen up
+  try {
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType('local');
+    await renderer.xr.setSession(xrSession);
+    hitSource = await xrSession.requestHitTestSource({ space: await xrSession.requestReferenceSpace('viewer') });
+  } catch (err) {
+    const s = xrSession; xrSession = null; hitSource = null; renderer.xr.enabled = false;
+    s?.end().catch(() => {});
+    flash('AR could not start on this phone'); $('loading').classList.add('done'); return;
+  }
   document.body.classList.add('ar');
   if (plinth) plinth.visible = true;
   baseParts.forEach((o) => { o.visible = false; });
@@ -338,8 +373,6 @@ async function startAR() {
   hub.background = null; controls.enabled = false;
   $('btnAR').classList.add('hidden'); $('btnMove').classList.remove('hidden');
   startPlacing();
-  // buttons / lists in the overlay must not also count as an AR tap
-  $('ui').addEventListener('beforexrselect', (e) => { if (e.target.closest('button, a, .poplist, .hit, .pill')) e.preventDefault(); });
   xrSession.addEventListener('select', () => { if (placed && mode === 'hub' && focus) openSpace(focus); });
   xrSession.addEventListener('end', () => {
     xrSession = null; hitSource = null; renderer.xr.enabled = false;
@@ -348,9 +381,13 @@ async function startAR() {
     document.body.classList.remove('ar'); hub.background = BG; controls.enabled = true;
     $('btnAR').classList.remove('hidden'); $('btnMove').classList.add('hidden'); $('placehint').classList.add('hidden');
     turntable.visible = true; turntable.position.set(0, 0, 0); turntable.rotation.set(0, 0, 0); placeRing.visible = false;
+    sphere.position.set(0, 0, 0); sphere.rotation.set(0, 0, 0);     // 12/02 review: the 360 leaves its AR offsets
+    if (mode === 'pano') controls.enabled = false;
     frameStart(); resize();
   });
 }
+// buttons / lists in the overlay must not also count as an AR tap (registered once; 12/02 review: it piled up per AR start)
+$('ui').addEventListener('beforexrselect', (e) => { if (e.target.closest('button, a, .poplist, .hit, .pill')) e.preventDefault(); });
 function startPlacing() { placed = false; placeSince = 0; turntable.visible = false; $('placehint').classList.remove('hidden'); setFocus(null); }
 $('btnMove').addEventListener('click', startPlacing);
 const _hm = new THREE.Matrix4(), _hp = new THREE.Vector3(), _cp = new THREE.Vector3();
@@ -389,7 +426,10 @@ function updateARLink() {
   } else a.classList.add('hidden');
 }
 updateARLink();
+const OPEN_IN = `open this page in <b>${isIOS ? 'Safari' : 'Chrome'}</b> (the ••• menu, then <b>Open in ${isIOS ? 'Safari' : 'Browser'}</b>)`;
 $('btnAR').addEventListener('click', () => {
+  // 12/02 re-check: in-app browsers (KakaoTalk, Instagram...) cannot open AR - the tap only showed the raw file
+  if (inAppBrowser) { flash(`AR needs the phone's own browser: ${OPEN_IN}`, 6000); return; }
   if (isIOS) $('arsheet').classList.remove('hidden');
   else if (isAndroid && $('btnAR').dataset.href) location.href = $('btnAR').dataset.href;
 });
@@ -410,12 +450,58 @@ function deviceQuat(e, out) {
 window.addEventListener('deviceorientation', (e) => {
   if (e.alpha == null) return;
   deviceQuat(e, orient.q); orient.ok = true;
+  // 12/02 review: on iPhone the first reading can come well after motion is switched on -> the view is lined up on it
+  try { if (look.gyroPending) { look.gyroOff = yawOf(orient.q) - look.yaw * D2R; look.gyroPending = false; } } catch { /* before the 360 code is set up */ }
 });
-async function askMotion() {
+// 'granted' | 'denied' | 'error' (iPhone: no tap behind the ask, so no popup either). Must be called inside a tap handler.
+function askMotion() {
   if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-    try { return (await DeviceOrientationEvent.requestPermission()) === 'granted'; } catch { return false; }
+    return DeviceOrientationEvent.requestPermission().then((r) => (r === 'granted' ? 'granted' : 'denied'), () => 'error');
   }
-  return true;
+  return Promise.resolve('granted');
+}
+// 12/02 user (as SUNY): the tap that opens a space from the model (name tag, Spaces list) also asks for phone motion,
+// and motion is on when allowed. Someone who said no (or turned it off) gets a note on the motion button; tapping the
+// note or the button asks again / turns motion on, and turns it off when it is on.
+const phoneUI = isIOS || isAndroid;
+let motionAsked = false, motionDenied = false, motionUserOff = false, tipTimer = 0, tipOnce = false, gyroWait = 0;
+function setMotion(on) {
+  look.gyro = on; look.gyroPending = on; $('btnGyro').classList.toggle('on', on);
+  if (!$('motiontip').classList.contains('hidden')) showMotionTip();
+  // 12/02 re-check: allowed but no sensor readings (no gyroscope, in-app browsers) used to freeze the 360 -> give it
+  // 1.5 s, then motion goes off again and dragging works as before
+  clearTimeout(gyroWait);
+  if (on) gyroWait = setTimeout(() => {
+    if (look.gyro && look.gyroPending) { setMotion(false); motionUserOff = true; flash('Phone motion is not available here. Drag to look around.', 3500); }
+  }, 1500);
+}
+function motionOn() {                          // call from a tap
+  return askMotion().then((r) => {
+    if (r === 'granted') { motionDenied = false; motionUserOff = false; setMotion(true); return true; }
+    if (r === 'denied') { motionDenied = true; if (mode === 'pano') showMotionTip(); }
+    return false;
+  });
+}
+function showMotionTip() {
+  if (mode !== 'pano' || !phoneUI || $('btnGyro').classList.contains('hidden')) return;   // (hidden: no place to point at yet)
+  const tip = $('motiontip'), b = $('btnGyro').getBoundingClientRect();
+  $('mtTitle').textContent = look.gyro ? 'Motion On' : 'Look Around by Moving Your Phone';
+  $('mtSub').textContent = look.gyro ? 'Tap to Turn Off' : 'Tap to Turn On';
+  tip.style.top = (b.bottom + 10) + 'px';
+  tip.style.right = Math.max(8, innerWidth - b.right) + 'px';
+  tip.style.setProperty('--ax', (b.width / 2 - 6) + 'px');
+  tip.classList.remove('hidden'); $('btnGyro').classList.add('hint');
+  clearTimeout(tipTimer); tipTimer = setTimeout(hideMotionTip, 5000);
+}
+function hideMotionTip() { clearTimeout(tipTimer); $('motiontip').classList.add('hidden'); $('btnGyro').classList.remove('hint'); }
+function toggleMotion() {
+  hideMotionTip();
+  if (look.gyro) { motionUserOff = true; setMotion(false); return; }
+  motionOn().then((ok) => {
+    if (!ok && motionDenied) flash(isStandalone
+      ? 'Motion access is off. Close the TPAC app (swipe it away) and open it again to be asked again.'
+      : 'Motion access is off for this page. Close the page and open it again to be asked again.', 4500);
+  });
 }
 const yawOf = (q) => { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q); return Math.atan2(f.x, -f.z); };
 
@@ -430,6 +516,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 const endTouch = (e) => { touches.delete(e.pointerId); };
 canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointercancel', endTouch);
+addEventListener('pointerup', endTouch); addEventListener('pointercancel', endTouch);   // released off the canvas (12/02)
 function pinchLen() { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; }
 
 // ---------------- 360 viewer ----------------
@@ -476,7 +563,7 @@ function setTextures(tp) {
 
 let mode = 'hub';                            // 'hub' | 'pano'
 let cur = { s: null, i: 0 }, loadToken = 0, busy = false;
-const look = { yaw: 0, pitch: 0, fov: 75, vy: 0, gyro: false, gyroOff: 0 };
+const look = { yaw: 0, pitch: 0, fov: 75, vy: 0, gyro: false, gyroOff: 0, gyroPending: false };
 window.TPAC_DEBUG.look = look; window.TPAC_DEBUG.cam = panoCam;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -509,7 +596,7 @@ function applyView(s, i) {                   // while dark: the camera takes the
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(renderer.xr.getCamera().getWorldQuaternion(new THREE.Quaternion()));
     sphere.rotation.y = v.yaw * D2R - Math.atan2(f.x, -f.z);
   }
-  if (look.gyro && orient.ok) look.gyroOff = yawOf(orient.q) - look.yaw * D2R;
+  if (look.gyro && orient.ok && !look.gyroPending) look.gyroOff = yawOf(orient.q) - look.yaw * D2R;
   snapFov = true;
   updatePanoCam(0);
 }
@@ -518,9 +605,20 @@ function applyView(s, i) {                   // while dark: the camera takes the
 async function loadView(v) {
   const fullP = Promise.all([loadTex(`pano/${v.key}_0.jpg${V}`), loadTex(`pano/${v.key}_1.jpg${V}`)]);
   fullP.catch(() => {});
-  const tp = await loadTex(`pano/${v.key}_p.jpg${V}`);
+  // 12/02 review: on a weak signal a stalled image kept the screen black with every button locked -> give up after 12 s
+  const tpP = loadTex(`pano/${v.key}_p.jpg${V}`);
+  const late = sleep(12000).then(() => { throw new Error('timeout'); }); late.catch(() => {});   // (no stray error once loaded)
+  let tp;
+  try { tp = await Promise.race([tpP, late]); }
+  catch (e) { tpP.then((t) => t.dispose(), () => {}); throw e; }        // a preview that comes after giving up is freed
   const full = await Promise.race([fullP, sleep(900).then(() => null)]).catch(() => null);
   return { tp, full, fullP };
+}
+// a load that is no longer wanted (Replay / Back mid-load) gives its textures back
+function disposeLoad(r) {
+  if (!r) return;
+  r.tp?.dispose(); r.full?.forEach((t) => t.dispose());
+  if (!r.full) r.fullP.then((ab) => ab.forEach((t) => t.dispose())).catch(() => {});
 }
 function install(r, token) {
   setTextures(r.tp);
@@ -537,9 +635,14 @@ let hubView = null;
 async function openSpace(s, i = 0) {
   if (!s.views.length || busy) return;
   if (mode === 'pano') return cutTo(s, i);
+  // the first space opened by a tap asks for phone motion right here, inside the tap (iPhone only asks from a tap)
+  let askP = null;
+  if (phoneUI && !inAR() && !motionAsked) { motionAsked = true; askP = motionOn(); }
   closeSpaces(); closeList();                  // 12/01 user: no sub panel left open across a screen change
   // 12/01 user (as Unity): Back to Model returns to the model view you left, with the venue you had picked
-  hubView = { pos: camera.position.clone(), target: controls.target.clone(), focus };
+  hubView = { pos: camera.position.clone(), target: controls.target.clone(), focus, aspect: camera.aspect };
+  // 12/02 review: the model's orbit control kept taking the 360 drags and pinches and replayed them on Back to Model
+  controls.enabled = false;
   busy = true; setFocus(null);
   const token = ++loadToken;
   const viewP = loadView(s.views[i]);
@@ -549,25 +652,37 @@ async function openSpace(s, i = 0) {
   document.body.classList.add('pano');
   $('hubbar').classList.add('hidden');
   // 2. dark: image + camera set
-  let r; try { r = await viewP; } catch { flash('Could not load this view'); }
-  if (token !== loadToken) return;
-  if (r) install(r, token);
+  let r; try { r = await viewP; } catch { flash('Could not load this view. Check your connection.'); }
+  if (token !== loadToken) { disposeLoad(r); return; }
+  // 12/02 re-check: a failed first load left a black 360 with its bar -> back to the model instead
+  if (!r) { busy = false; await backToModel(); return; }
+  install(r, token);
   applyView(s, i); buildPanoBar(); showBar(true);
   // 3. the view comes up
   await comeUp(0.4);
   busy = false;
+  // motion off after the ask (said no, or no popup could show) -> the note on the motion button; the first time with
+  // motion on it says how to turn it off
+  const ok = askP ? await askP : look.gyro;
+  if (mode === 'pano' && ((!ok && !motionUserOff) || !tipOnce)) { tipOnce = true; showMotionTip(); }
 }
 async function cutTo(s, i) {
   if (busy || (s === cur.s && i === cur.i)) return;
   busy = true; closeList();
-  const token = ++loadToken;
+  const token = ++loadToken, prev = cur;
   cur = { s, i }; updateBarState();            // highlight moves at once
   const viewP = loadView(s.views[i]);
   const from = U.dim.value;
   await ramp(0.1, (k) => { U.dim.value = from * (1 - k); });
+  // 12/02 re-check: the old view's two full-size halves (~130 MB on the GPU) stayed while the new ones loaded - on an
+  // iPhone, quick < > taps could get the app killed. Now dark, they go; the small preview stays as the fallback.
+  for (const k of ['t0', 't1']) { if (U[k].value) U[k].value.dispose(); U[k].value = null; }
+  if (U.tp.value) U.full.value = 0;
   let r; try { r = await viewP; } catch { flash('Could not load this view'); }
-  if (token !== loadToken) { busy = false; return; }
-  if (r) install(r, token);
+  if (token !== loadToken) { busy = false; disposeLoad(r); return; }
+  // 12/02 review: a view that failed to load used to take the bar's name over the old picture -> the old view comes back
+  if (!r) { cur = prev; updateBarState(); await comeUp(0.3); busy = false; return; }
+  install(r, token);
   applyView(s, i); buildPanoBar();
   await comeUp(0.3);
   busy = false;
@@ -581,7 +696,17 @@ async function backToModel() {
   document.body.classList.remove('pano');
   $('hubbar').classList.remove('hidden');
   mode = 'hub';
-  if (hubView && !inAR()) { camera.position.copy(hubView.pos); controls.target.copy(hubView.target); controls.update(); }
+  if (hubView && !inAR()) {
+    camera.position.copy(hubView.pos); controls.target.copy(hubView.target);
+    // 12/02 review: the phone may have turned while in the 360 -> same direction, distance for the screen shape now
+    if (hubView.aspect && Math.abs(camera.aspect - hubView.aspect) > 0.02) {
+      const off = camera.position.clone().sub(controls.target);
+      off.setLength(THREE.MathUtils.clamp(off.length() * fitDist(camera.aspect) / fitDist(hubView.aspect), controls.minDistance, controls.maxDistance));
+      camera.position.copy(controls.target).add(off);
+    }
+    controls.update();
+  }
+  if (!inAR()) controls.enabled = true;
   if (hubView && hubView.focus && tagsLive()) setFocus(hubView.focus);
   hubView = null;
   await ramp(0.4, (k) => { U.opacity.value = 1 - k; });
@@ -595,10 +720,12 @@ function step(dir) {
 }
 
 // ---- bar: [Other Spaces] [<] [views] [>] [Back to model]  (A3-1) ----
-function showBar(on) { $('panobar').classList.toggle('hidden', !on); $('btnGyro').classList.toggle('hidden', !on); if (on) fitBar(); }
+// (12/02 re-check: no motion button on a computer - it froze dragging there)
+function showBar(on) { if (!on) hideMotionTip(); $('panobar').classList.toggle('hidden', !on); $('btnGyro').classList.toggle('hidden', !on || !phoneUI); if (on) fitBar(); }
+let barSpace = null;                         // the space whose view buttons the bar shows
 function buildPanoBar() {
   const s = cur.s, box = $('views');
-  box.innerHTML = '';
+  box.innerHTML = ''; barSpace = s;
   // 12/01 (as Unity TPAC_PanoramaUI 11/30): a single-view space shows its own name in the middle, marked as the current
   // one, so the bar keeps the same shape everywhere and says where you are
   const nameOnly = s.views.length === 1;
@@ -625,12 +752,21 @@ function buildPanoBar() {
 }
 function updateBarState() {
   const views = $('views');
+  // 12/02 user: on [>] into the next space its first view lit up on the old space's buttons for a moment -> the
+  // highlight moves only within the space the bar shows; the new space's bar comes with its own
+  if (cur.s !== barSpace) return;
   [...views.children].forEach((b, i) => b.classList.toggle('on', i === cur.i));
   // a narrow phone may not show every view name: keep the current one in sight
   const on = views.children[cur.i];
-  if (on && views.scrollWidth > views.clientWidth + 1) views.scrollTo({ left: on.offsetLeft - (views.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+  // 12/02 user: the selected name must always show whole -> centred where possible, never under the 14 px edge fades
+  if (on && views.scrollWidth > views.clientWidth + 1) {
+    const max = views.scrollWidth - views.clientWidth;
+    const left = Math.max(0, Math.min(max, on.offsetLeft - (views.clientWidth - on.offsetWidth) / 2));
+    views.scrollTo({ left, behavior: fitting ? 'auto' : 'smooth' });
+  }
 }
 // one row when everything fits the screen, otherwise two rows ([<] views [>] on top); smaller view pills if still too wide
+let fitting = false;
 function fitBar() {
   const bar = $('panobar'), views = $('views');
   if (bar.classList.contains('hidden')) return;
@@ -641,14 +777,14 @@ function fitBar() {
   if (need > room) bar.classList.add('stack');
   if (views.scrollWidth > views.clientWidth + 1) bar.classList.add('tight');
   views.classList.toggle('scroll', views.scrollWidth > views.clientWidth + 1);
-  updateBarState();
+  fitting = true; updateBarState(); fitting = false;      // a new layout jumps straight to the selected view
   if (listOpen) placeList();
 }
 // 12/01 user: in landscape the camera covered the left of the bar while the right kept an empty margin. iOS reports the
 // same inset on both sides; only the side the camera is on needs it (screen angle 90 = camera left, 270 = camera right).
 const SAFE = { l: 0, r: 0 };
 const _probe = document.createElement('div');
-_probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)';
+_probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
 document.body.appendChild(_probe);
 function updateSafe() {
   const cs = getComputedStyle(_probe), il = parseFloat(cs.paddingLeft) || 0, ir = parseFloat(cs.paddingRight) || 0;
@@ -664,14 +800,70 @@ function updateSafe() {
   document.documentElement.style.setProperty('--sr', SAFE.r + 'px');
 }
 updateSafe();
-addEventListener('orientationchange', () => setTimeout(() => { updateSafe(); fitBar(); }, 250));
-addEventListener('resize', () => requestAnimationFrame(() => { updateSafe(); fitBar(); if (spacesOpen) placeSpaces(); }));
+// TEMP 12/02 (one iPhone check, remove after): on the logo screen only, the sizes iOS gives + a red line where the screen
+// bottom should be (screen height) and a cyan line at the page's own bottom -> one screenshot shows which one is real
+const _dg = document.createElement('div'), _dr = document.createElement('div'), _dc = document.createElement('div');
+_dg.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:99;font:12px/1.5 monospace;color:#0f0;pointer-events:none;white-space:pre-wrap';
+_dr.style.cssText = 'position:fixed;left:0;right:0;height:4px;background:#f00;z-index:99;pointer-events:none';
+_dc.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:4px;background:#0ff;z-index:99;pointer-events:none';
+document.body.append(_dg, _dr, _dc);
+function diagShow() {
+  if ($('loading').classList.contains('done')) { _dg.remove(); _dr.remove(); _dc.remove(); return; }
+  const cs = getComputedStyle(_probe), full = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  _dr.style.top = (full - 40) + 'px';
+  _dg.textContent = `screen ${screen.width} x ${screen.height}\ninner ${innerWidth} x ${innerHeight}\nclient ${document.documentElement.clientHeight}\nvisual ${Math.round(visualViewport?.height || 0)} top ${Math.round(visualViewport?.offsetTop || 0)}\nsafe top ${cs.paddingTop} bottom ${cs.paddingBottom}\nstandalone ${isStandalone ? 'yes' : 'no'}  v ${document.querySelector('script[src*="app.js"]')?.src.split('v=')[1] || ''}`;
+  setTimeout(diagShow, 500);
+}
+diagShow();
+// 12/02 user (iPhone): after landscape and back to portrait the hub buttons sat higher than at the start - Safari kept
+// the landscape scroll / height -> on every turn the page goes back to the top and takes the window's real height
+function relayout(withResize = true) {
+  // 12/02 review: the 3D view could stay stretched when iOS reported the new size late -> resize() on every pass
+  if (scrollX || scrollY) window.scrollTo(0, 0);
+  // 12/02 user: every height correction (screen height, tallest seen, safe-area top) misfired on the iPhone and the
+  // layout was right before them -> removed; the page keeps its own height, as before (backup app_before_heightrevert.js)
+  // 12/02: the full-screen height tries put the buttons off the bottom on the iPhone -> none (backup app_before_revert2.js)
+  // 12/02 user's iPhone screenshots (launch logo + hub): the page is drawn from the very top (black under the status bar)
+  // but ends one status bar height short of the screen bottom; the light strip below is outside the page. In the normal
+  // shot the page reaches the bottom. -> only in that state (iPhone home-screen app, page under the status bar, short by
+  // that status bar height) the full-screen layers are stretched to the screen bottom (--apph / --vvb). The earlier try
+  // left the buttons with no margin: there iOS also reports no home-bar inset -> the usual 34 px is put back.
+  // 12/02 iPhone numbers: clientHeight stays 812 even when all is right (inner 874) -> the page height is innerHeight
+  const root = document.documentElement, ch = innerHeight;
+  VH = ch;
+  let fix = false;
+  if (isIOS && isIPhone && isStandalone && Math.abs((window.visualViewport?.scale || 1) - 1) < 0.01) {
+    const cs = getComputedStyle(_probe), st = parseFloat(cs.paddingTop) || 0, sb = parseFloat(cs.paddingBottom) || 0;
+    const full = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    // 12/02 user video: flicker up / down - switching the page height on and off made iOS report the other height each
+    // time -> in portrait the page always takes the full screen height (from short-by-status-bar up to full), so the
+    // setting never toggles; when iOS gives the full height, --vvb is 0 and nothing moves.
+    if (st >= 20 && ch <= full && full - ch <= st + 12) {
+      fix = true; VH = full;
+      root.style.setProperty('--apph', full + 'px');
+      root.style.setProperty('--vvb', (ch - full) + 'px');
+      if (sb < 1) root.style.setProperty('--safe-b', '34px'); else root.style.removeProperty('--safe-b');
+    }
+  }
+  if (!fix) { root.style.removeProperty('--apph'); root.style.removeProperty('--vvb'); root.style.removeProperty('--safe-b'); }
+  updateSafe(); fitBar();
+  if (withResize) { resize(); if (!$('motiontip').classList.contains('hidden')) showMotionTip(); if (spacesOpen) placeSpaces(); }
+}
+relayout(false);                               // at start: resize() runs later, once its state exists
+addEventListener('orientationchange', () => { for (const t of [60, 300, 700, 1200]) setTimeout(relayout, t); });
+window.visualViewport?.addEventListener('resize', () => requestAnimationFrame(() => relayout()));
+window.visualViewport?.addEventListener('scroll', () => requestAnimationFrame(() => relayout()));
+// coming back to the page (app switch, AR Quick Look, back from another tab): Safari may hand back a stale layout
+const _back = () => { for (const t of [0, 250, 700]) setTimeout(relayout, t); };
+addEventListener('pageshow', _back);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) _back(); });
+addEventListener('resize', () => requestAnimationFrame(() => { relayout(); if (spacesOpen) placeSpaces(); }));
 let listOpen = false;
 function placeList() {
   // left edge on the Other Spaces button, bottom just above the whole bar (on a tall phone the bar has two rows)
   const r = $('btnOther').getBoundingClientRect(), bar = $('panobar').getBoundingClientRect(), L = $('otherlist');
   L.style.left = Math.max(12 + SAFE.l, Math.min(r.left, innerWidth - L.offsetWidth - 12 - SAFE.r)) + 'px';
-  L.style.bottom = (innerHeight - bar.top + 14) + 'px';
+  L.style.bottom = (document.documentElement.clientHeight - bar.top + 14) + 'px';   // layout-viewport frame, as the bar
 }
 function openList() { listOpen = true; $('panobar').classList.add('listopen'); placeList(); $('otherlist').classList.add('open'); $('btnOther').classList.add('open'); $('otherLabel').textContent = 'Close'; }
 function closeList() { listOpen = false; $('panobar').classList.remove('listopen'); $('otherlist').classList.remove('open'); $('btnOther').classList.remove('open'); $('otherLabel').textContent = 'Other Spaces'; }
@@ -683,18 +875,15 @@ addEventListener('keydown', (e) => {
   if (mode !== 'pano') return;
   if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); else if (e.key === 'Escape') backToModel();
 });
-$('btnGyro').addEventListener('click', async () => {
-  if (look.gyro) { look.gyro = false; $('btnGyro').classList.remove('on'); return; }
-  if (!(await askMotion())) { flash('Motion access was not allowed'); return; }
-  look.gyro = true; $('btnGyro').classList.add('on');
-  setTimeout(() => { if (orient.ok) look.gyroOff = yawOf(orient.q) - look.yaw * D2R; }, 100);
-});
+$('btnGyro').addEventListener('click', toggleMotion);
+$('motiontip').addEventListener('click', toggleMotion);
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#motiontip, #btnGyro')) hideMotionTip(); }, true);
 
 // drag to look, pinch / wheel to zoom
 function panoDrag(dx, dy) {
   if (touches.size > 1 || busy) return;
-  const k = look.fov / innerHeight;
-  if (look.gyro) look.gyroOff += dx * k * D2R;
+  const k = look.fov / VH;
+  if (look.gyro && orient.ok && !look.gyroPending) look.gyroOff += dx * k * D2R;   // (12/02: only while readings come)
   else { look.yaw -= dx * k; look.pitch = THREE.MathUtils.clamp(look.pitch + dy * k, -85, 85); look.vy = -dx * k * 60; }
 }
 let pf0 = 0, fov0 = 75, snapFov = false;
@@ -725,13 +914,13 @@ function updatePanoCam(dt) {
     if (lastYP && (look.gyro ? dd / Math.max(dt, 1e-3) > 25 : dd > 0.25)) looking();
     lastYP = [look.yaw, look.pitch];
   } else lastYP = null;
-  if (look.gyro && orient.ok) {
+  if (look.gyro && orient.ok && !look.gyroPending) {
     panoCam.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), look.gyroOff).multiply(orient.q);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(panoCam.quaternion);
     look.yaw = Math.atan2(f.x, -f.z) / D2R; look.pitch = Math.asin(THREE.MathUtils.clamp(f.y, -1, 1)) / D2R;
   } else panoCam.rotation.set(look.pitch * D2R, -look.yaw * D2R, 0, 'YXZ');
   // the saved field of view is vertical on a wide screen; on a tall phone keep it as the horizontal one
-  const a = innerWidth / innerHeight;
+  const a = innerWidth / VH;
   const vfov = a >= 1 ? look.fov : Math.min(115, 2 * Math.atan(Math.tan(look.fov * D2R / 2) / a) / D2R);
   if (snapFov) { panoCam.fov = vfov; snapFov = false; panoCam.updateProjectionMatrix(); }
   else if (Math.abs(panoCam.fov - vfov) > 0.01) { panoCam.fov += (vfov - panoCam.fov) * Math.min(1, dt * 12); panoCam.updateProjectionMatrix(); }
@@ -745,6 +934,7 @@ function flash(text, ms = 2600) {
 }
 function showInstallHint() {
   if (isStandalone || !(isIOS || isAndroid)) return;
+  if (inAppBrowser) { flash(`For AR and to keep TPAC as an app, ${OPEN_IN}`, 7000); return; }
   try { if (localStorage.getItem('tpacHint')) return; localStorage.setItem('tpacHint', '1'); } catch { /* private mode */ }
   if (isIOS && /CriOS/.test(UA)) flash('To keep TPAC as an app: tap <b>Share</b> in the address bar, then <b>Add to Home Screen</b>', 7000);
   else if (isIOS) flash('To keep TPAC as an app: tap <b>Share</b>, then <b>Add to Home Screen</b>', 7000);
@@ -769,7 +959,9 @@ $('btnReplay').addEventListener('click', async () => {
   $('hubbar').classList.remove('hidden');
   lidOpen = false; $('btnLid').textContent = 'Open Model'; updateARLink();
   setFocus(null);
-  look.gyro = false; $('btnGyro').classList.remove('on');
+  // 12/02 re-check: Replay from a 360 left the model's orbit control off (model frozen) and motion half reset
+  hubView = null; if (!inAR()) controls.enabled = true;
+  setMotion(false); clearTimeout(gyroWait); motionAsked = false; tipOnce = false; motionUserOff = false;   // motionDenied stays: iOS will not ask again
   if (xrSession) await xrSession.end().catch(() => {});
   frameStart();
   // then as at the first start: AR phones get Start / 3D View, the others see the logo a moment and the model
@@ -787,8 +979,8 @@ function fitDist(aspect) {
 let lastAspect = 0;
 function resize() {
   if (renderer.xr.isPresenting) return;
-  const a = innerWidth / innerHeight;
-  renderer.setSize(innerWidth, innerHeight, false);
+  const a = innerWidth / VH;
+  renderer.setSize(innerWidth, VH, false);
   camera.aspect = panoCam.aspect = a;
   camera.updateProjectionMatrix(); panoCam.updateProjectionMatrix();
   // phone turned (portrait <-> landscape): same view direction, the distance rescaled so the model fits as before
@@ -802,7 +994,7 @@ function resize() {
   lastAspect = a;
   if (spacesOpen) placeSpaces();
 }
-addEventListener('resize', resize); resize();
+resize();                                      // later resizes: relayout() (one pass, with the right height; 12/02)
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop((time, frame) => {
@@ -821,7 +1013,7 @@ renderer.setAnimationLoop((time, frame) => {
     document.body.classList.toggle('closed', !live);
     if (mode === 'hub' && !busy) {
       if (!live) setFocus(null);
-      else if (ar) setFocus(pickAt(innerWidth / 2, innerHeight / 2, 18));   // AR: the reticle points (Unity hover)
+      else if (ar) setFocus(pickAt(innerWidth / 2, VH / 2, 18));   // AR: the reticle points (Unity hover)
     }
   }
   if (ar) {
