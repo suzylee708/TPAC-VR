@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202193455';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261202193943';
 
 window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
@@ -828,7 +828,8 @@ function relayout(withResize = true) {
   // shot the page reaches the bottom. -> only in that state (iPhone home-screen app, page under the status bar, short by
   // that status bar height) the full-screen layers are stretched to the screen bottom (--apph / --vvb). The earlier try
   // left the buttons with no margin: there iOS also reports no home-bar inset -> the usual 34 px is put back.
-  const root = document.documentElement, ch = root.clientHeight;
+  // 12/02 iPhone numbers: clientHeight stays 812 even when all is right (inner 874) -> the page height is innerHeight
+  const root = document.documentElement, ch = innerHeight;
   VH = ch;
   let fix = false;
   if (isIOS && isIPhone && isStandalone && Math.abs((window.visualViewport?.scale || 1) - 1) < 0.01) {
