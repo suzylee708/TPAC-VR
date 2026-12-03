@@ -12,7 +12,7 @@
   --sr: env(safe-area-inset-right, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+html, body { margin: 0; height: var(--apph, 100%); overflow: hidden; background: var(--bg); color: var(--ink);
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none;
   overscroll-behavior: none; touch-action: none; }
 /* while the black logo screen shows, the page itself is black too: Safari paints the page colour under its status bar and
@@ -21,10 +21,10 @@ html:has(#loading:not(.done)), html:has(#loading:not(.done)) body { background: 
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 .hidden { display: none !important; }
 
-#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#gl { position: fixed; top: 0; left: 0; right: 0; bottom: var(--vvb, 0px); width: 100%; display: block; }   /* --vvb: see relayout() in app.js */
 
 /* ---- name tags ---- */
-#tags { position: fixed; inset: 0; pointer-events: none; }
+#tags { position: fixed; inset: 0; bottom: var(--vvb, 0px); pointer-events: none; }
 .tag { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
 .tag .stem { position: absolute; left: -0.5px; width: 1px; background: rgba(18, 19, 20, .45); transform-origin: bottom; }
 .tag .dot { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
@@ -39,14 +39,14 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .tag.off { opacity: .0; }
 
 /* ---- centre reticle ---- */
-#reticle { position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none;
+#reticle { position: fixed; left: 50%; top: calc(var(--apph, 100vh) / 2);   /* the canvas centre (12/02 re-check) */ width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none;
   border-radius: 50%; border: 1.5px solid rgba(18, 19, 20, .55); transition: transform .18s ease, border-color .18s, opacity .25s; }
 #reticle i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(18, 19, 20, .7); }
 #reticle.on { transform: scale(.7); border-color: var(--ink); }
 body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
 
 /* ---- bars ---- */
-.bar { position: fixed; left: calc(var(--sl) + (100% - var(--sl) - var(--sr)) / 2); bottom: calc(18px + var(--safe-b)); transform: translateX(-50%);
+.bar { position: fixed; left: calc(var(--sl) + (100% - var(--sl) - var(--sr)) / 2); bottom: calc(18px + var(--safe-b) + var(--vvb, 0px)); transform: translateX(-50%);
   display: flex; gap: 8px; align-items: center; width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 24px); transition: opacity .3s; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px;
   background: var(--paper); color: var(--ink); font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none;
@@ -69,7 +69,7 @@ body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
 .round.on { background: var(--ink); color: #fff; }
 
 /* ---- loading + hints ---- */
-#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+#loading { position: fixed; inset: 0; bottom: var(--vvb, 0px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
   background: #000; transition: opacity .5s; z-index: 10; }
 #loading .intrologo { width: min(62vw, 340px); height: auto; }
 #loading .bar { position: static; transform: none; width: 140px; height: 2px; background: rgba(255, 255, 255, .18); border-radius: 2px; overflow: hidden; }
@@ -83,7 +83,7 @@ body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
 
 
 /* ---- 360 bar, as the Unity A3-1 bar: white pills, dark only when selected / pressed ---- */
-#panobar { position: fixed; left: calc(var(--sl) + (100% - var(--sl) - var(--sr)) / 2); bottom: calc(16px + var(--safe-b)); transform: translateX(-50%);
+#panobar { position: fixed; left: calc(var(--sl) + (100% - var(--sl) - var(--sr)) / 2); bottom: calc(16px + var(--safe-b) + var(--vvb, 0px)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 24px); transition: opacity .3s; z-index: 3; }
 #panobar .mid { display: flex; align-items: center; gap: 8px; }
 #panobar.single { width: min(720px, calc(100% - var(--sl) - var(--sr) - 24px)); justify-content: space-between; }
@@ -105,7 +105,7 @@ body.pano #reticle, body.pano #tags, body.pano #hubbar { display: none; }
 #views button.on, #views button.on:active { background: var(--ink); color: #fff; }
 
 /* Other Spaces: small white popup straight above the button, left edges aligned; it rises and fades in */
-.poplist { position: fixed; width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 24px); max-height: 60vh; overflow-y: auto; padding: 10px;
+.poplist { position: fixed; width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 24px); max-height: calc(var(--apph, 100vh) * .6); overflow-y: auto; padding: 10px;
   border-radius: 20px; background: var(--paper); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); z-index: 4;
   opacity: 0; transform: translateY(24px); pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
 .poplist.open { opacity: 1; transform: none; pointer-events: auto; }
@@ -146,7 +146,7 @@ body.closed #tags .pill { pointer-events: none; }
 body.ar #reticle { display: block; border-color: rgba(255, 255, 255, .9); }
 body.ar #reticle i { background: #fff; }
 body.ar, body.ar #gl { background: transparent; }
-#placehint { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 999px;
+#placehint { position: fixed; left: 50%; top: calc(var(--apph, 100vh) * .42); transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 999px;
   background: rgba(255, 255, 255, .9); font-size: 14px; font-weight: 500; white-space: nowrap; box-shadow: 0 2px 12px rgba(0, 0, 0, .15); }
 
 /* hub bar: wraps onto two centred rows when it does not fit */
@@ -166,7 +166,7 @@ body.ar #btnGyro { display: none !important; }
 body.ar #btnReplay { background: rgba(255, 255, 255, .9); }
 
 /* iPhone AR instructions card */
-#arsheet { position: fixed; inset: 0; z-index: 8; display: flex; align-items: flex-end; justify-content: center;
+#arsheet { position: fixed; inset: 0; bottom: var(--vvb, 0px); z-index: 8; display: flex; align-items: flex-end; justify-content: center;
   background: rgba(0, 0, 0, .35); padding: 16px 16px calc(16px + var(--safe-b)); }
 #arsheet .card { width: min(420px, 100%); background: var(--paper); border-radius: 22px; padding: 22px 20px 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
 #arsheet .ttl { font-size: 18px; font-weight: 600; margin-bottom: 10px; }
