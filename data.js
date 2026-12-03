@@ -1,5 +1,5 @@
 ﻿window.TPAC = {
-    "built":  "2026-12-02 20:16:09",
+    "built":  "2026-12-02 20:42:57",
     "spaces":  [
                    {
                        "id":  "EXTERIOR",
@@ -155,8 +155,8 @@
                                      {
                                          "name":  "Main",
                                          "key":  "roof_terrace",
-                                         "yaw":  0,
-                                         "pitch":  0,
+                                         "yaw":  -46.2,
+                                         "pitch":  -0.45,
                                          "fov":  0
                                      }
                                  ]
