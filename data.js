@@ -1,5 +1,5 @@
 ﻿window.TPAC = {
-    "built":  "2026-12-02 21:03:56",
+    "built":  "2026-12-13 07:29:23",
     "spaces":  [
                    {
                        "id":  "EXTERIOR",
@@ -60,8 +60,8 @@
                                      {
                                          "name":  "Main",
                                          "key":  "lobby",
-                                         "yaw":  14.85,
-                                         "pitch":  16.42,
+                                         "yaw":  73.35,
+                                         "pitch":  12.37,
                                          "fov":  90
                                      }
                                  ]
@@ -82,15 +82,15 @@
                                      {
                                          "name":  "Main",
                                          "key":  "bridge_lobby",
-                                         "yaw":  86.73,
-                                         "pitch":  0.51,
+                                         "yaw":  70.36,
+                                         "pitch":  0.3,
                                          "fov":  85
                                      },
                                      {
                                          "name":  "Upper Entrance",
                                          "key":  "bridge_lobby_upper_entrance",
-                                         "yaw":  67.7,
-                                         "pitch":  0.63,
+                                         "yaw":  74.35,
+                                         "pitch":  -0.25,
                                          "fov":  70
                                      }
                                  ]
@@ -155,8 +155,8 @@
                                      {
                                          "name":  "Main",
                                          "key":  "roof_terrace",
-                                         "yaw":  -46.2,
-                                         "pitch":  -0.45,
+                                         "yaw":  72.6,
+                                         "pitch":  0,
                                          "fov":  0
                                      }
                                  ]
@@ -184,9 +184,9 @@
                                      {
                                          "name":  "Lower Balcony",
                                          "key":  "grand_hall_mid",
-                                         "yaw":  87.3,
-                                         "pitch":  -5.1,
-                                         "fov":  0
+                                         "yaw":  89.94,
+                                         "pitch":  -4.18,
+                                         "fov":  65
                                      },
                                      {
                                          "name":  "Upper Balcony",
@@ -211,18 +211,18 @@
                        "stem":  0.081,
                        "views":  [
                                      {
-                                         "name":  "Stage",
-                                         "key":  "cabaret",
-                                         "yaw":  102.08,
-                                         "pitch":  1.95,
-                                         "fov":  90
-                                     },
-                                     {
                                          "name":  "Entrance",
                                          "key":  "cabaret_entrance",
-                                         "yaw":  89.85,
-                                         "pitch":  -2.25,
+                                         "yaw":  78.15,
+                                         "pitch":  -1.65,
                                          "fov":  0
+                                     },
+                                     {
+                                         "name":  "Stage",
+                                         "key":  "cabaret_stage",
+                                         "yaw":  107.7,
+                                         "pitch":  -0.75,
+                                         "fov":  90
                                      }
                                  ]
                    },

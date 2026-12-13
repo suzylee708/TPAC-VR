@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261213071250';
+import { loadRender, makeRenderMaterial, setVenueTarget, updateVenueBlends, blendValue } from './venue-render.js?v=20261213072923';
 
 window.TPAC_STARTED = true;                  // three.js and this module loaded (index.html shows a note otherwise)
 const DATA = window.TPAC;
@@ -332,10 +332,25 @@ function buildSpaces() {
   }
 }
 buildSpaces();
+// 12/13 (user, iPhone portrait screenshot: "the list comes up on top of the button"): the list's bottom was worked out
+// from documentElement.clientHeight, and in the iPhone home-screen app that number stays one status bar short of the
+// height the page is really drawn in (see relayout), so in portrait the list sat that much too low, over the bar.
+// Now the list is put down, measured, and moved by what is left, so it always ends LIST_GAP above the bar, whatever
+// height iOS reports. Old behaviour (clientHeight only): LIST_MEASURED = false. Backup _bak_20261213/app_before_listabove.js
+const LIST_MEASURED = true, LIST_GAP = 14;
+function placeAbove(L, bar) {
+  const base = document.documentElement.clientHeight - bar.top + LIST_GAP;   // layout-viewport frame, as the bar
+  L.style.bottom = base + 'px';
+  if (!LIST_MEASURED) return;
+  let ty = 0;                                    // a closed list is drawn lower (it rises in): leave that out
+  try { ty = new DOMMatrixReadOnly(getComputedStyle(L).transform).m42 || 0; } catch (e) { ty = 0; }
+  const off = (L.getBoundingClientRect().bottom - ty) - (bar.top - LIST_GAP);   // > 0: the list is too low
+  if (Math.abs(off) > 0.5) L.style.bottom = (base + off) + 'px';
+}
 function placeSpaces() {
   const r = $('btnSpaces').getBoundingClientRect(), bar = $('hubbar').getBoundingClientRect(), L = $('spacelist');
   L.style.left = Math.max(12 + SAFE.l, Math.min(r.left, innerWidth - L.offsetWidth - 12 - SAFE.r)) + 'px';
-  L.style.bottom = (document.documentElement.clientHeight - bar.top + 14) + 'px';   // layout-viewport frame, as the bar
+  placeAbove(L, bar);
 }
 function openSpaces() { spacesOpen = true; placeSpaces(); $('spacelist').classList.add('open'); $('btnSpaces').classList.add('open'); $('spacesLabel').textContent = 'Close'; }
 function closeSpaces() { spacesOpen = false; $('spacelist').classList.remove('open'); $('btnSpaces').classList.remove('open'); $('spacesLabel').textContent = 'Spaces'; }
@@ -848,7 +863,7 @@ function placeList() {
   // left edge on the Other Spaces button, bottom just above the whole bar (on a tall phone the bar has two rows)
   const r = $('btnOther').getBoundingClientRect(), bar = $('panobar').getBoundingClientRect(), L = $('otherlist');
   L.style.left = Math.max(12 + SAFE.l, Math.min(r.left, innerWidth - L.offsetWidth - 12 - SAFE.r)) + 'px';
-  L.style.bottom = (document.documentElement.clientHeight - bar.top + 14) + 'px';   // layout-viewport frame, as the bar
+  placeAbove(L, bar);   // 12/13: measured, see placeAbove
 }
 function openList() { listOpen = true; $('panobar').classList.add('listopen'); placeList(); $('otherlist').classList.add('open'); $('btnOther').classList.add('open'); $('otherLabel').textContent = 'Close'; }
 function closeList() { listOpen = false; $('panobar').classList.remove('listopen'); $('otherlist').classList.remove('open'); $('btnOther').classList.remove('open'); $('otherLabel').textContent = 'Other Spaces'; }
