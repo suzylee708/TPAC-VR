@@ -97,7 +97,7 @@
                    },
                    {
                        "id":  "DONER LOUNGE",
-                       "name":  "Doner Lounge",
+                       "name":  "Donor Lounge",
                        "subtitle":  "",
                        "level":  "Level 2",
                        "group":  "",
